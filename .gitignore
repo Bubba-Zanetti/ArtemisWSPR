@@ -1,0 +1,23 @@
+# Build output, test output and packages
+/build/
+/build-engine/
+*.obj
+*.exe
+*.zip
+*.log
+__pycache__/
+
+# This computer's own paths, and private working notes
+/local-paths.cmd
+/notes/
+
+# Written by the decoder and the app while running
+wspr_spots.txt
+ALL_WSPR.TXT
+hashtable.txt
+wspr_timer.out
+*.c2
+*.csv
+*.ini
+*.wav
+wspr-work/

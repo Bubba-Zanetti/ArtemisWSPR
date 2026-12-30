@@ -1,0 +1,54 @@
+ArtemisWSPR with a Hermes-Lite 2
+================================
+
+This is a test version. Hermes-Lite 2 support has been checked against a simulated
+radio, not yet a real one. Start with receive.
+
+SET UP
+1. Unzip the whole folder somewhere you can write to, such as Documents.
+2. Check that Windows is set to the right time. WSPR needs it within about 1 second.
+   (Settings > Time & language > Date & time > Sync now)
+3. Close other programs that use the radio (SparkSDR, Quisk, Thetis, piHPSDR).
+4. Run artemis-wspr-gui.exe. The program is not signed, so Windows may show "Windows
+   protected your PC": choose More info > Run anyway, if you trust who sent it.
+   If Windows asks about network access, allow it.
+
+CONNECT
+1. Type your own call sign and grid square at the top.
+2. Settings > Model: Hermes-Lite 2 > Find radio > OK.
+   If nothing is found, type the radio's IP address into Host/IP.
+3. Choose a band and press Connect. The very first time it can take up to a minute
+   while it prepares; "DSP" at the top right shows progress.
+
+RECEIVE
+Stations appear in the table just after each even minute. The first part-finished
+cycle is skipped, so allow up to 4 minutes. 40m and 20m are usually the busiest.
+If DT is above 1 or below -1 for every station, the PC clock is wrong.
+"Upload spots" sends what you hear to wsprnet.org under your call. It is off each time
+the program starts.
+
+WSPRNET SPOTS
+"WSPRnet spots", or the arrow at the right edge, opens a panel showing who heard you. "Search options" has
+the same choices as the wsprnet.org query page. Your call is sent to wsprnet.org to
+search. Drag the panel's title to make it a separate window.
+
+TRANSMIT
+You need an amateur licence that covers the band. The app shows Australian licence
+classes; it does not check yours.
+1. First time: connect the radio to a dummy load, not an antenna.
+2. Choose 1 W. Press Enable TX, read the message, and confirm.
+3. Press Tune. It sends a steady tone for 10 seconds and shows power and SWR.
+   Press Stop tune part way through once, to see that the radio really stops.
+4. Press TX next cycle. It transmits for 111 seconds from the next even minute.
+   STOP TX ends it at any moment.
+On an antenna the radio needs its low-pass filter board (N2ADR or similar).
+After each Tune or transmission the app corrects its power for that band from the
+radio's own reading, so the second one is closer. That reading is itself approximate.
+To turn this off or start again: Settings > Transmit.
+A transmission stops by itself if SWR stays above 3.
+
+IF SOMETHING GOES WRONG
+Send the text from the box at the bottom of the window, with the band and the time.
+
+Free software under the GNU GPL v3 (see LICENSE.txt). Source code:
+https://github.com/Bubba-Zanetti/ArtemisWSPR (details in SOURCE.txt). The WSPR decoder is by Joe Taylor K1JT and Steven Franke K9AN.

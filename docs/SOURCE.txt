@@ -1,0 +1,20 @@
+Source code and licences for ArtemisWSPR
+========================================
+
+ArtemisWSPR is free software under the GNU GPL, version 3 (LICENSE.txt), with no warranty.
+The complete source for this program is free to download:
+
+  ArtemisWSPR, at the tag for this version, with build instructions
+      https://github.com/Bubba-Zanetti/ArtemisWSPR
+  ArtemisSDR-NXT, commit 2fa88ac99d9e81b5958b6c1299611618d831687e, including WDSP, FFTW's
+  headers, PortAudio and the other libraries built into the program
+      https://github.com/kk68/ArtemisSDR-NXT
+  Qt 6.8.3, unmodified, used as separate DLLs under the LGPL, version 3
+      https://download.qt.io/archive/qt/6.8/6.8.3/single/
+  FFTW 3, unmodified, used as a separate DLL (libfftw3-3.dll)
+      https://www.fftw.org/
+
+THIRD_PARTY_LICENSES is ArtemisSDR-NXT's own list. It covers everything that project can use, and not all
+of it is in this program: FFmpeg, ASIO, VST3 and ONNX Runtime, for example, are not.
+The licenses folder has the licence texts. The Microsoft DLLs are the Visual C++ runtime and
+graphics files that Microsoft allows programs to include.

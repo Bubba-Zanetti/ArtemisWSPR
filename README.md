@@ -1,0 +1,66 @@
+# ArtemisWSPR
+
+A WSPR transceiver for Windows by K6XOZ, for the SunSDR2 DX and Hermes-Lite 2. It talks to the radio directly over the
+network, so there is no sound cable, virtual audio device or other radio program to set up.
+
+It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT one.
+
+**This is an early test version.** Where it stands at version 0.6:
+
+| | SunSDR2 DX | Hermes-Lite 2 |
+|---|---|---|
+| Receive | Works on the air | Tested only with a simulated radio |
+| Transmit | Works on the air, heard over 14,000 km away at about 1 W | Tested only with a simulated radio |
+| Power calibration | Tested only with simulated readings | Tested only with a simulated radio |
+
+## Download
+
+Get `ArtemisWSPR-0.6-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
+It is for 64-bit Windows 10 or 11, and has been tested only on Windows 11. Unzip the whole folder and run
+`artemis-wspr-gui.exe`; there is nothing to install.
+
+Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose
+**More info**, then **Run anyway**.
+
+## What it does
+
+- Receives and decodes WSPR-2, with a waterfall, a cycle clock, and distance and direction for each station
+- Transmits in a chosen share of cycles, or once on request, with a 10 second tune tone
+- Corrects its power from the radio's own reading
+- Hops between bands, with separate lists for receive and transmit
+- Reports what you hear to WSPRnet, if you turn that on
+- Shows who heard you, in a panel that searches the WSPRnet database
+
+It does not do WSPR-15 or FST4W.
+
+## Transmitting
+
+**You need an amateur licence that covers the band and power, and you are responsible for what is sent.** The band
+limits built in are for Australia; check your own.
+
+- Make the first transmission into a dummy load, and check that the radio stops when told to.
+- A Hermes-Lite 2 needs its low-pass filter board before it goes on an antenna.
+- Power figures come from the radio's own meter, which is approximate.
+- Transmit is always off when the program starts. [How transmitting works](docs/TRANSMIT.md) covers the safety stops.
+
+## Getting started
+
+[QUICKSTART.txt](docs/QUICKSTART.txt) goes through a first session with a Hermes-Lite 2. For a SunSDR2 DX, choose it
+in Settings and enter the radio's IP address. The PC clock must be right to within about a second.
+
+The SunSDR2 DX needs firmware around 88. Firmware 99.27 encrypts its connection, and doesn't work.
+
+To build it yourself, see [Building](docs/BUILDING.md).
+
+## Privacy
+
+Nothing is sent to the internet unless you ask. **Upload spots** sends your call, grid and what you heard to
+wsprnet.org, and is off each time the program starts. The **WSPRnet spots** panel sends the call you search for.
+
+## Licence and credits
+
+Free software under the [GNU GPL, version 3](LICENSE), with no warranty.
+
+The decoder is by Joe Taylor K1JT and Steven Franke K9AN, from WSJT-X. The radio support is from ArtemisSDR-NXT by
+Kosta Kanchev K0KOZ, which is based on AetherSDR by Jeremy KK7GWY and contributors, with WDSP by Warren Pratt NR0V.
+[ATTRIBUTION.md](ATTRIBUTION.md) has the full list.

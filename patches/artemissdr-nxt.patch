@@ -1,0 +1,35 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5d8750b..e2d9323 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -223,7 +223,14 @@ if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/third_party/portaudio/CMakeLists.txt")
+     set(PA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+     set(PA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+     set(PA_BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+-    set(PA_USE_ASIO ON CACHE BOOL "" FORCE)
++    # ArtemisWSPR (headless) uses no local sound card, so it skips the ASIO
++    # host — which spares the Steinberg ASIO SDK download/layout entirely.
++    # Normal Artemis builds (ARTEMISWSPR_ENGINE_DIR unset) keep ASIO on.
++    if(DEFINED ARTEMISWSPR_ENGINE_DIR)
++        set(PA_USE_ASIO OFF CACHE BOOL "" FORCE)
++    else()
++        set(PA_USE_ASIO ON CACHE BOOL "" FORCE)
++    endif()
+     set(PA_USE_DS ON CACHE BOOL "" FORCE)
+     set(PA_USE_WMME ON CACHE BOOL "" FORCE)
+     set(PA_USE_WDMKS ON CACHE BOOL "" FORCE)
+@@ -3134,3 +3141,14 @@ else()
+         DESTINATION ${CMAKE_INSTALL_MANDIR}/man1
+     )
+ endif()
++
++# --- ArtemisWSPR engine hook (additive, guarded) ----------------------------
++# Inert unless -DARTEMISWSPR_ENGINE_DIR=<path> is passed at configure time, so
++# the normal Artemis build is completely unaffected. It lets the sibling
++# ArtemisWSPR project build its WSPR engine target against this tree's
++# aethercore (which exists by this point) without a second configure of the
++# engine library. To remove: delete this block or `git checkout -- CMakeLists.txt`.
++if(DEFINED ARTEMISWSPR_ENGINE_DIR AND IS_DIRECTORY "${ARTEMISWSPR_ENGINE_DIR}")
++    message(STATUS "ArtemisWSPR: building injected engine from ${ARTEMISWSPR_ENGINE_DIR}")
++    add_subdirectory("${ARTEMISWSPR_ENGINE_DIR}" artemiswspr-engine)
++endif()

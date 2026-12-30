@@ -1,0 +1,21 @@
+1 VERSIONINFO
+FILEVERSION @AWSPR_VERSION_MAJOR@,@AWSPR_VERSION_MINOR@,0,0
+PRODUCTVERSION @AWSPR_VERSION_MAJOR@,@AWSPR_VERSION_MINOR@,0,0
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "ArtemisWSPR"
+            VALUE "FileVersion", "@AWSPR_VERSION@"
+            VALUE "LegalCopyright", "GPL-3.0"
+            VALUE "ProductName", "ArtemisWSPR"
+            VALUE "ProductVersion", "@AWSPR_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
