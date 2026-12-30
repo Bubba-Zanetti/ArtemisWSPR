@@ -41,7 +41,7 @@ private slots:
     void onConnectClicked();
     void onBandChanged();
     void onHopToggled(bool on);
-    void onEngineBand(const QString& band);
+    void onEngineBand(const QString& band, const QString& detail);
     void onUploadToggled(bool on);
     void onSettings();
     void onDeepToggled(bool on);

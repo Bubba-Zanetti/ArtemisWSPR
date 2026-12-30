@@ -15,7 +15,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Network)
 
 # The version, everywhere it appears. See CHANGELOG.md.
 set(AWSPR_VERSION_MAJOR 0)
-set(AWSPR_VERSION_MINOR 6)
+set(AWSPR_VERSION_MINOR 7)
 set(AWSPR_VERSION "${AWSPR_VERSION_MAJOR}.${AWSPR_VERSION_MINOR}")
 configure_file(version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/version.rc" @ONLY)
 set_source_files_properties(main.cpp gui/main_gui.cpp WsprnetUploader.cpp WsprnetQuery.cpp
@@ -244,6 +244,41 @@ if(MSVC)
 endif()
 if(WIN32)
     target_link_libraries(artemis-wspr-gui PRIVATE iphlpapi)
+endif()
+
+# The same window, driven against a simulated radio on 127.0.0.1.
+add_executable(wspr-band-selftest
+    gui/BandSelfTest.cpp
+    gui/MainWindow.cpp
+    gui/WaterfallWidget.cpp
+    gui/CycleIndicator.cpp
+    gui/SettingsDialog.cpp
+    gui/SpotDbPanel.cpp
+    gui/AboutDialog.cpp
+    WsprnetQuery.cpp
+    WsprRxEngine.cpp
+    WsprDecodeJob.cpp
+    WsprSlotBuffer.cpp
+    WsprnetUploader.cpp
+    WsprTxSession.cpp
+    WsprTxEngine.cpp
+    WsprTxScheduler.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../compat-stubs/pa_asio_stub.c)
+set_target_properties(wspr-band-selftest PROPERTIES AUTOMOC ON)
+qt_add_resources(wspr-band-selftest "about_test" PREFIX "/" BASE gui FILES gui/about.jpg)
+target_compile_features(wspr-band-selftest PRIVATE cxx_std_20)
+target_compile_definitions(wspr-band-selftest PRIVATE _USE_MATH_DEFINES)
+target_include_directories(wspr-band-selftest PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gui
+    ${_awspr_fftw_inc})
+target_link_libraries(wspr-band-selftest PRIVATE
+    wspr-encode aethercore Qt6::Core Qt6::Network Qt6::Gui Qt6::Widgets "${_awspr_fftw_lib}")
+if(MSVC)
+    target_link_options(wspr-band-selftest PRIVATE /STACK:16777216)
+endif()
+if(WIN32)
+    target_link_libraries(wspr-band-selftest PRIVATE iphlpapi)
 endif()
 
 # Runtime DLLs beside the GUI exe (FFTW + portaudio), same as the console target.

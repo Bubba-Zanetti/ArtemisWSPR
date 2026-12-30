@@ -5,7 +5,7 @@ network, so there is no sound cable, virtual audio device or other radio program
 
 It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT one.
 
-**This is an early test version.** Where it stands at version 0.6:
+**This is an early test version.** Where it stands at version 0.7:
 
 | | SunSDR2 DX | Hermes-Lite 2 |
 |---|---|---|
@@ -15,7 +15,7 @@ It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT 
 
 ## Download
 
-Get `ArtemisWSPR-0.6-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
+Get `ArtemisWSPR-0.7-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
 It is for 64-bit Windows 10 or 11, and has been tested only on Windows 11. Unzip the whole folder and run
 `artemis-wspr-gui.exe`; there is nothing to install.
 

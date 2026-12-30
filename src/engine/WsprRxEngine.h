@@ -60,6 +60,7 @@ public:
 
     bool    isConnected() const { return m_connected; }
     QString band() const;
+    QString receiving() const;                // "40m · 7.038600 MHz · USB", and whether hopping
     double  dialHz() const { return currentDialHz(); }
     static constexpr double kTxCentreOffsetHz = 1.5 * 12000.0 / 8192.0;   // lowest tone to middle
     static constexpr double kTuneSec = 10.0;
@@ -68,7 +69,8 @@ signals:
     void stopped();                           // fatal error or disconnect
     void logLine(const QString& text);        // human-readable status line
     void connectionChanged(bool connected, const QString& detail);
-    void bandChanged(const QString& band);
+    // After every band or hopping change. detail is the text for the status bar.
+    void bandChanged(const QString& band, const QString& detail);
     void decodingSlot(const QDateTime& slotUtc);
     void spotsReady(const QList<artemiswspr::WsprDecodeJob::Spot>& spots);
     void dspProgress(const QString& stage, int done, int total);

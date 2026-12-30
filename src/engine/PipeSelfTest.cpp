@@ -14,7 +14,9 @@
 // from the backend socket I/O itself) is exercised against a known-good signal.
 // This lets us validate the pipeline before the user spends time at the radio.
 //
-// Usage: wspr-pipe-selftest <in12k.wav> <wsprd.exe> <workdir> <expected-call>
+// Usage: wspr-pipe-selftest <in12k.wav> <wsprd.exe> <workdir> <expected-call> [level]
+// level multiplies the audio: a real radio with AGC off can be a millionth of full scale.
+// Below 1, a thump a thousand times louder is added at the start, as when changing band.
 //
 // This is ArtemisWSPR code and links the GPLv3 decode chain, so it is GPLv3.
 
@@ -112,6 +114,10 @@ int main(int argc, char** argv)
                  in.size(), unsigned(rate), qPrintable(inWav));
     if (rate != 12000)
         std::fprintf(stderr, "selftest: WARNING input is %u Hz, expected 12000\n", unsigned(rate));
+
+    const float level = a.size() > 5 ? a.at(5).toFloat() : 1.0f;
+    for (size_t i = 0; i < in.size(); ++i)
+        in[i] = level * (level < 1.0f && i < 600 ? (i % 40 < 20 ? 1000.0f : -1000.0f) : in[i]);
 
     // Linear-upsample 12 kHz -> 24 kHz to mimic the backend's slice-audio rate,
     // then run it straight back through the real decimating slot buffer.

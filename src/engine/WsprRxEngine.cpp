@@ -157,6 +157,14 @@ void WsprRxEngine::setHopping(const QStringList& bands)
         ? QStringLiteral("Band hopping off; staying on %1.").arg(m_band)
         : QStringLiteral("Band hopping over %1, starting with the next slot.")
               .arg(bands.join(QStringLiteral(", "))));
+    emit bandChanged(m_band, receiving());
+}
+
+QString WsprRxEngine::receiving() const
+{
+    const QString s = QStringLiteral("%1 \u00b7 %2 MHz \u00b7 USB")
+        .arg(m_band, QString::number(currentDialHz() / 1e6, 'f', 6));
+    return m_hop.isEmpty() ? s : s + QStringLiteral(" \u00b7 hopping");
 }
 
 void WsprRxEngine::tuneToBand(const QString& bandName)
@@ -169,7 +177,7 @@ void WsprRxEngine::tuneToBand(const QString& bandName)
         tuneRadio();
         resetSpectrum();
     }
-    emit bandChanged(m_band);
+    emit bandChanged(m_band, receiving());
 }
 
 void WsprRxEngine::tuneRadio()
@@ -211,8 +219,7 @@ void WsprRxEngine::onConnected()
 {
     m_connected = true;
     configureSlice();
-    const QString detail = QStringLiteral("%1 \u00b7 %2 MHz \u00b7 USB")
-        .arg(band(), QString::number(currentDialHz() / 1e6, 'f', 6));
+    const QString detail = receiving();
     emit connectionChanged(true, detail);
     emit logLine(QStringLiteral("Connected to %1. Receiving WSPR on %2.")
                      .arg(radioDisplayName(), detail));

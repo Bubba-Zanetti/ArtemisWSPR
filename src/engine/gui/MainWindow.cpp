@@ -710,15 +710,16 @@ void MainWindow::onHopToggled(bool on) {
         }, Qt::QueuedConnection);
 }
 
-// The engine moved by itself while hopping: show it without asking it to retune.
-void MainWindow::onEngineBand(const QString& band) {
-    if (sender() != m_engine || band == m_band->currentText()) return;
+// What the engine is really receiving, after any band or hopping change. The band list
+// follows it without asking for another change.
+void MainWindow::onEngineBand(const QString& band, const QString& detail) {
+    if (sender() != m_engine) return;
+    if (m_connected) statusBar()->showMessage(tr("Connected — %1").arg(detail));
+    if (band == m_band->currentText()) return;
     const QSignalBlocker block(m_band);
     m_band->setCurrentText(band);
     m_waterfall->markBreak();
     updateFrequencyTitle();
-    statusBar()->showMessage(tr("Connected — %1 · %2 MHz · USB · hopping")
-        .arg(band, QString::number(wsprDialForBand(band) / 1e6, 'f', 6)));
     updateTxControls();
 }
 

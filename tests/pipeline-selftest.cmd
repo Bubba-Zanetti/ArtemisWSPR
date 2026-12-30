@@ -22,10 +22,14 @@ set WORK=build-engine\selftest-work
 set WAV=%WORK%\pipe_%RANDOM%.wav
 if not exist "%WORK%" mkdir "%WORK%"
 
-build\wsprgen.exe "!MSG!" "!WAV!" >nul || ( echo GEN FAILED & exit /b 1 )
+build\wsprgen.exe "!MSG!" "!WAV!" 0.5 >nul || ( echo GEN FAILED & exit /b 1 )
 
-"%SELFTEST%" "!WAV!" "%WSPRD%" "%WORK%" "!CALL!"
-set RC=!errorlevel!
+REM At full level, then as quiet as a radio with AGC off on a quiet band.
+for %%L in (1 0.000001) do (
+    "%SELFTEST%" "!WAV!" "%WSPRD%" "%WORK%" "!CALL!" %%L
+    set RC=!errorlevel!
+    if not "!RC!"=="0" ( del /q "!WAV!" 2>nul & echo FAIL: pipeline self-test at level %%L, exit !RC! & exit /b !RC! )
+)
 del /q "!WAV!" 2>nul
 if not "!RC!"=="0" ( echo FAIL: pipeline self-test exit !RC! & exit /b !RC! )
 echo PASS: live pipeline decoded "!MSG!"

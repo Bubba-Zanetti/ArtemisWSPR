@@ -35,6 +35,22 @@ static void putU16(QByteArray& b, quint16 v)
     b.append(char(v & 0xff)); b.append(char((v >> 8) & 0xff));
 }
 
+// With the receiver's AGC off, a quiet band is far below one step of a 16-bit file, and
+// rounding would leave the decoder silence. One gain for the whole slot brings the typical
+// (median) sample to 1000 steps. Going by the median, a click or a retuning thump
+// can't hold the gain down; it just clips.
+static float slotGain(const std::vector<float>& samples)
+{
+    std::vector<float> size;
+    size.reserve(samples.size());
+    for (float s : samples)
+        if (s != 0.0f && std::isfinite(s)) size.push_back(std::fabs(s));   // skip padding
+    if (size.empty()) return 1.0f;
+    const auto mid = size.begin() + std::ptrdiff_t(size.size() / 2);
+    std::nth_element(size.begin(), mid, size.end());
+    return (1000.0f / 32767.0f) / std::max(*mid, 1e-20f);
+}
+
 bool WsprDecodeJob::writeWav(const QString& path, const std::vector<float>& samples)
 {
     const quint32 rate = 12000;
@@ -57,8 +73,10 @@ bool WsprDecodeJob::writeWav(const QString& path, const std::vector<float>& samp
     QByteArray pcm;
     pcm.resize(int(samples.size()) * 2);
     char* p = pcm.data();
+    const float gain = slotGain(samples);
     for (float s : samples) {
-        int v = int(std::lround(std::clamp(s, -1.0f, 1.0f) * 32767.0f));
+        if (!std::isfinite(s)) s = 0.0f;
+        int v = int(std::lround(std::clamp(s * gain, -1.0f, 1.0f) * 32767.0f));
         v = std::clamp(v, -32768, 32767);
         *p++ = char(v & 0xff);
         *p++ = char((v >> 8) & 0xff);
