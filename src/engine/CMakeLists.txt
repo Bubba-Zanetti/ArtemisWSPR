@@ -13,7 +13,7 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Network)
 
-# The version, everywhere it appears. See CHANGELOG.md.
+# The version, everywhere it appears. See RELEASE-NOTES.md.
 set(AWSPR_VERSION_MAJOR 0)
 set(AWSPR_VERSION_MINOR 7)
 set(AWSPR_VERSION "${AWSPR_VERSION_MAJOR}.${AWSPR_VERSION_MINOR}")

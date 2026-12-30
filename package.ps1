@@ -7,6 +7,10 @@ $from = Join-Path $root 'build-engine\artemiswspr-engine'
 $out  = Join-Path $root 'build\ArtemisWSPR'
 $version = (Get-Item (Join-Path $from 'artemis-wspr-gui.exe')).VersionInfo.ProductVersion
 if (-not $version) { throw 'The exe has no version number' }
+$notes = Join-Path $root 'RELEASE-NOTES.md'
+if (-not (Select-String -Path $notes -Pattern ('^## {0} \(' -f [regex]::Escape($version)) -Quiet)) {
+    throw "RELEASE-NOTES.md has no section for version $version"
+}
 $zip  = "$out-$version-win-x64.zip"
 $artemis = (cmd /c "`"$root\paths.cmd`" >nul && set ARTEMIS" | Where-Object { $_ -like 'ARTEMIS=*' }) -replace '^ARTEMIS='
 $redist = Get-Item 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.*\x64\Microsoft.VC143.CRT' |
@@ -25,6 +29,7 @@ foreach ($d in 'generic', 'iconengines', 'imageformats', 'multimedia', 'networki
 Remove-Item (Join-Path $out 'multimedia\ffmpegmediaplugin.dll'), (Join-Path $out 'av*-*.dll'), (Join-Path $out 'sw*-*.dll')
 Copy-Item (Join-Path $redist.FullName '*.dll') $out
 Copy-Item (Join-Path $root 'docs\QUICKSTART.txt'), (Join-Path $root 'docs\SOURCE.txt'), (Join-Path $root 'ATTRIBUTION.md') $out
+Copy-Item $notes (Join-Path $out 'RELEASE-NOTES.txt')
 Copy-Item (Join-Path $artemis 'LICENSE') (Join-Path $out 'LICENSE.txt')
 Copy-Item (Join-Path $artemis 'THIRD_PARTY_LICENSES') (Join-Path $out 'THIRD_PARTY_LICENSES')
 New-Item -ItemType Directory (Join-Path $out 'licenses') | Out-Null

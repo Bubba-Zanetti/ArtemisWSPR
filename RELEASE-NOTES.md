@@ -1,0 +1,46 @@
+# Release notes
+
+What changed in each version of ArtemisWSPR, newest first. The version you are running is in the title bar and
+under **About**.
+
+## 0.7 (2026-12-31)
+
+**Fixed**
+
+- Weak stations were missed, and a quiet band could show none at all. The recording given to the decoder was too
+  quiet, so weak signals were lost. The waterfall was not affected, so the band could look normal. Every earlier
+  version has this fault.
+- The line at the bottom of the window could go on showing the last band hopped to after hopping was turned off. It
+  now follows every band change. The radio itself was on the right band.
+
+**Known limits**
+
+- The weak-station fix has been tested with made-up signals, not yet on a radio.
+- Hermes-Lite 2 has been tested only with a simulated radio.
+- Tested only on Windows 11.
+
+## 0.6 (2026-12-30)
+
+The first public release.
+
+**New**
+
+- Version number in the title bar and log.
+- About button: what the app is for, and who made it.
+- Power calibration from the radio's own reading, for SunSDR2 DX and Hermes-Lite 2.
+- WSPRnet spots panel, showing who heard you. It opens and closes at the right of the window.
+- Dial frequencies in the band list.
+
+**Known limits**
+
+- Misses weak stations. Use 0.7 or later.
+
+## Before 0.6 (2026-12-29 to 2026-12-30)
+
+Test copies with no version number, never published. If the title bar shows no version, you have one of these.
+
+- WSPR-2 receive and decoding, straight from the radio over the network.
+- The window: waterfall with WSPR signals in red, two-minute cycle clock, and a table of stations heard.
+- Transmit, with power setting, Tune, TX next cycle and automatic transmit in a chosen share of cycles.
+- Band hopping, and optional reporting to WSPRnet.
+- SunSDR2 DX support, and Hermes-Lite 2 support tested with a simulated radio.

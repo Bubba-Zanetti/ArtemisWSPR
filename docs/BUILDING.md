@@ -57,4 +57,6 @@ the Hermes-Lite 2 tests use a simulated radio on this computer. Run `build-wsprg
 | `patches` | The change to ArtemisSDR-NXT |
 | `tests` | Test scripts |
 
-For each new version, raise the number at the top of `src/engine/CMakeLists.txt` and add to `CHANGELOG.md`.
+For each new version, raise the number at the top of `src/engine/CMakeLists.txt` and add a section to the top of
+`RELEASE-NOTES.md`. `package.ps1` stops if the version has no section there. The title bar, About page, exe details,
+zip name and WSPRnet reports all take the number from `CMakeLists.txt`.

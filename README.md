@@ -22,6 +22,8 @@ It is for 64-bit Windows 10 or 11, and has been tested only on Windows 11. Unzip
 Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose
 **More info**, then **Run anyway**.
 
+[Release notes](RELEASE-NOTES.md) list what changed in each version.
+
 ## What it does
 
 - Receives and decodes WSPR-2, with a waterfall, a cycle clock, and distance and direction for each station
