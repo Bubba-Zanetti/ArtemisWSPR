@@ -54,7 +54,7 @@ AboutDialog::AboutDialog(std::function<QString()> diagnostics, std::function<voi
     right->setSpacing(12);
     right->addWidget(text(QStringLiteral("ArtemisWSPR"), 27, true));
     right->addWidget(text(tr("Version %1, by K6XOZ").arg(QCoreApplication::applicationVersion()), 17, true));
-    right->addWidget(text(tr("Sends and receives WSPR directly with a SunSDR2 DX or Hermes-Lite 2, "
+    right->addWidget(text(tr("Sends and receives WSPR directly with a SunSDR2 DX, Hermes-Lite 2 or ANAN radio, "
                              "with no sound cable or other radio program. It can report what it hears "
                              "to WSPRnet."), 14, false));
     right->addWidget(small);

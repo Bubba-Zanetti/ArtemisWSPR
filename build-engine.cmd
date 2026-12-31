@@ -63,7 +63,7 @@ if /I "%ACTION%"=="configure" ( echo CONFIGURE OK & exit /b 0 )
 
 :build
 echo === build artemis-wspr + gui + self-tests ===
-%CMAKE% --build %BUILD% --config Release --target artemis-wspr artemis-wspr-gui wspr-pipe-selftest wspr-tx-selftest wspr-txsession-selftest wspr-sched-selftest wspr-upload-selftest wspr-query-selftest wspr-level-selftest wspr-hl2-selftest wspr-band-selftest
+%CMAKE% --build %BUILD% --config Release --target artemis-wspr artemis-wspr-gui wspr-pipe-selftest wspr-tx-selftest wspr-txsession-selftest wspr-sched-selftest wspr-upload-selftest wspr-query-selftest wspr-level-selftest wspr-hl2-selftest wspr-anan-selftest wspr-band-selftest
 if errorlevel 1 ( echo BUILD FAILED & exit /b 1 )
 
 REM --- ensure Qt runtime is deployed beside the GUI exe (fallback if the

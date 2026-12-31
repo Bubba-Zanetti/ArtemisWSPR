@@ -82,14 +82,15 @@ int main(int argc, char** argv)
 
     QCommandLineParser p;
     p.setApplicationDescription(
-        "ArtemisWSPR live receiver: connects a SunSDR2 DX (Milestone 2) or a\n"
-        "Hermes-Lite 2 (Milestone 3) via the ArtemisSDR-NXT backend, receives WSPR\n"
+        "ArtemisWSPR live receiver: connects a SunSDR2 DX (Milestone 2), a\n"
+        "Hermes-Lite 2 (Milestone 3) or an ANAN radio via the ArtemisSDR-NXT backend, receives WSPR\n"
         "on one band in USB, and decodes each 2-minute slot with wsprd.");
     p.addHelpOption();
     p.addVersionOption();
 
     const QCommandLineOption radio({QStringLiteral("radio")},
-        QStringLiteral("Radio backend: sunsdr or hl2 (default sunsdr)."),
+        QStringLiteral("Radio backend: sunsdr, hl2, anan-g2, anan-g2-1k, anan-7000dle or "
+                       "anan-8000dle (default sunsdr)."),
         QStringLiteral("radio"), QStringLiteral("sunsdr"));
     const QCommandLineOption host({QStringLiteral("host")},
         QStringLiteral("Radio IPv4 address (required)."), QStringLiteral("ip"));
@@ -134,8 +135,10 @@ int main(int argc, char** argv)
 
     QTextStream err(stderr);
     const QString radioKind = p.value(radio).toLower();
-    if (radioKind != QStringLiteral("sunsdr") && radioKind != QStringLiteral("hl2")) {
-        err << "error: --radio must be 'sunsdr' or 'hl2' (got '"
+    if (radioKind != QStringLiteral("sunsdr") && radioKind != QStringLiteral("hl2")
+        && !wsprIsAnan(radioKind)) {
+        err << "error: --radio must be 'sunsdr', 'hl2', 'anan-g2', 'anan-g2-1k', "
+               "'anan-7000dle' or 'anan-8000dle' (got '"
             << p.value(radio) << "').\n";
         return 2;
     }

@@ -148,6 +148,29 @@ if(WIN32)
     target_link_libraries(wspr-hl2-selftest PRIVATE iphlpapi)
 endif()
 
+# The real engine and ANAN backend (G2, 7000DLE, 8000DLE) against a simulated radio on 127.0.0.1.
+add_executable(wspr-anan-selftest
+    AnanSelfTest.cpp
+    WsprRxEngine.cpp
+    WsprDecodeJob.cpp
+    WsprSlotBuffer.cpp
+    WsprnetUploader.cpp
+    WsprTxSession.cpp
+    WsprTxEngine.cpp
+    WsprTxScheduler.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../compat-stubs/pa_asio_stub.c)
+set_target_properties(wspr-anan-selftest PROPERTIES AUTOMOC ON)
+target_compile_features(wspr-anan-selftest PRIVATE cxx_std_20)
+target_compile_definitions(wspr-anan-selftest PRIVATE _USE_MATH_DEFINES)
+target_include_directories(wspr-anan-selftest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${_awspr_fftw_inc})
+target_link_libraries(wspr-anan-selftest PRIVATE wspr-encode aethercore Qt6::Core Qt6::Network "${_awspr_fftw_lib}")
+if(MSVC)
+    target_link_options(wspr-anan-selftest PRIVATE /STACK:16777216)
+endif()
+if(WIN32)
+    target_link_libraries(wspr-anan-selftest PRIVATE iphlpapi)
+endif()
+
 # wsprnet reports, checked against a server the test runs on this computer.
 add_executable(wspr-upload-selftest
     UploadSelfTest.cpp

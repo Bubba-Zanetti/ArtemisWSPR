@@ -42,6 +42,10 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     m_radio = new QComboBox(gRadio);
     m_radio->addItem(tr("SunSDR2 DX"), QStringLiteral("sunsdr"));
     m_radio->addItem(tr("Hermes-Lite 2"), QStringLiteral("hl2"));
+    m_radio->addItem(tr("ANAN-G2"), QStringLiteral("anan-g2"));
+    m_radio->addItem(tr("ANAN-G2-1K"), QStringLiteral("anan-g2-1k"));
+    m_radio->addItem(tr("ANAN-7000DLE"), QStringLiteral("anan-7000dle"));
+    m_radio->addItem(tr("ANAN-8000DLE"), QStringLiteral("anan-8000dle"));
     int ri = m_radio->findData(cfg.radio);
     m_radio->setCurrentIndex(ri < 0 ? 0 : ri);
     m_host = new QLineEdit(cfg.radioHost, gRadio);
@@ -70,8 +74,11 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
         const bool hl2 = wsprIsHl2(m_radio->currentData().toString());
         m_find->setVisible(hl2);
         if (!hl2) { m_found->hide(); m_findStatus->hide(); }
+        const QString radio = m_radio->currentData().toString();
         setHelp(m_host, hl2 ? tr("The Hermes-Lite 2's address on your network. Find radio fills it in.")
-                            : tr("The SunSDR2's address on your network, as shown in the radio's own settings."));
+                : wsprIsAnan(radio) ? tr("The %1's address on your network, as Thetis or your router shows it.")
+                                          .arg(m_radio->currentText())
+                                    : tr("The SunSDR2's address on your network, as shown in the radio's own settings."));
         m_find->setToolTip(tr("Looks on your network for a Hermes-Lite 2. It doesn't connect."));
         m_host->setPlaceholderText(hl2 ? tr("press Find radio, or type its address")
                                        : QStringLiteral("192.168.1.50"));

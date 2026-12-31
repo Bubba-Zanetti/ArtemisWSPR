@@ -612,6 +612,12 @@ void MainWindow::onTxEnableClicked() {
                       "or it will also radiate harmonics.\n\n"
                       "Power is nominal and varies by band. A transmission stops by itself if SWR "
                       "stays above 3.")
+             : wsprIsAnan(m_cfg.radio)
+                 ? tr("It transmits from the radio's ANT1 socket, the one it is receiving on now. "
+                      "For a first test, move that cable to a dummy load.\n\n"
+                      "Power is nominal: the first setting is kept low, and calibration from the "
+                      "radio's own reading brings it up. A transmission stops by itself if SWR "
+                      "stays above 3 or the radio reports far more power than you set.")
                  : tr("It transmits from the SunSDR's A2 connector, the one it is receiving on now. "
                       "For a first test, move that cable to a dummy load.\n\n"
                       "This app can't measure SWR on the SunSDR.")));
@@ -1065,7 +1071,9 @@ QString MainWindow::diagnostics() const {
 void MainWindow::reportBug() {
     QGuiApplication::clipboard()->setText(diagnostics());
     QDesktopServices::openUrl(bugReportUrl(QCoreApplication::applicationVersion(),
-        m_cfg.radio == QLatin1String("hl2") ? tr("Hermes-Lite 2") : tr("SunSDR2 DX"), QSysInfo::prettyProductName()));
+        m_cfg.radio == QLatin1String("hl2") ? tr("Hermes-Lite 2")
+            : wsprIsAnan(m_cfg.radio) ? QString::fromLatin1(wsprAnanModel(m_cfg.radio)->name)
+                                      : tr("SunSDR2 DX"), QSysInfo::prettyProductName()));
 }
 
 void MainWindow::onConnectionChanged(bool connected, const QString& detail) {

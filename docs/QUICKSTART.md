@@ -1,7 +1,8 @@
 # ArtemisWSPR quick start
 
-For a SunSDR2 DX or a Hermes-Lite 2. **Start with receive.** The Hermes-Lite 2 has had limited testing on a
-real radio, with good results on receive and transmit.
+For a SunSDR2 DX, a Hermes-Lite 2, or an ANAN-G2, G2-1K, 7000DLE or 8000DLE. **Start with receive.** The Hermes-Lite 2
+has had limited testing on a real radio, with good results on receive and transmit. The ANAN radios have been tested
+only against a simulated radio, never a real one.
 
 Point the mouse at almost anything in the program to see what it does. Press **F1** to open this guide.
 
@@ -23,6 +24,7 @@ Point the mouse at almost anything in the program to see what it does. Press **F
 2. Open **Settings** and choose your radio.
    - **SunSDR2 DX:** type its IP address in **Host/IP**. It needs firmware around 88; 99.27 doesn't work.
    - **Hermes-Lite 2:** press **Find radio**. If nothing is found, type its IP address.
+   - **ANAN:** choose your model and type its IP address, as Thetis or your router shows it. Close Thetis first.
 3. Press **OK**, choose a band, and press **Connect**. 40m and 20m are usually the busiest.
 
 The first connection can take up to a minute. The cycle clock is grey until the radio is connected.
@@ -51,6 +53,9 @@ minutes. Stations then appear in the table and as green tags on the waterfall.
 
 A Hermes-Lite 2 needs its low-pass filter board (N2ADR or similar) before it goes on an antenna. It also reports SWR, and
 a transmission stops by itself if that stays above 3.
+
+An ANAN transmits from its ANT1 socket. It reports SWR too, with the same stop. Its first power setting on each band is
+kept low on purpose; let **Tune** run to the end a few times and calibration brings it up.
 
 ## 5. See who heard you
 

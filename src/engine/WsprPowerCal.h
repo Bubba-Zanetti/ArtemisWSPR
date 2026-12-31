@@ -12,15 +12,17 @@
 namespace artemiswspr {
 
 struct WsprPowerCal {
-    double setting = 0;        // SunSDR: backend percent. HL2: audio amplitude.
-    double tooMuch = 0;        // SunSDR: a percent already seen to give too much; 0 = none
+    double setting = 0;        // SunSDR and ANAN: backend percent. HL2: audio amplitude.
+    double tooMuch = 0;        // SunSDR and ANAN: a percent already seen to give too much; 0 = none
 };
 using WsprPowerCalMap = QMap<QString, WsprPowerCal>;
 
 inline QString wsprPowerCalKey(const QString& radio, const QString& band, double watts)
 {
-    return QStringLiteral("%1/%2/%3").arg(wsprIsHl2(radio) ? QStringLiteral("hl2") : QStringLiteral("sunsdr"),
-                                          band).arg(watts);
+    // Each ANAN model has its own entries, under its own name.
+    const QString kind = wsprIsHl2(radio) ? QStringLiteral("hl2")
+                       : wsprIsAnan(radio) ? radio.toLower() : QStringLiteral("sunsdr");
+    return QStringLiteral("%1/%2/%3").arg(kind, band).arg(watts);
 }
 
 struct WsprPowerLimits { double low, high; };
@@ -29,6 +31,12 @@ inline WsprPowerLimits wsprPowerLimits(const QString& radio, double watts)
     if (wsprIsHl2(radio)) {
         const double nominal = wsprTxLevel(radio, {}, watts).amplitude;
         return {0.5 * nominal, std::min(0.84, 1.5 * nominal)};
+    }
+    // ANAN: from 3 dB below the starting point to 3 dB above it, never past the model's ceiling.
+    if (const WsprAnanModel* m = wsprAnanModel(radio)) {
+        const double nominal = wsprTxLevel(radio, {}, watts).percent;
+        return {std::max(1.0, std::floor(nominal / std::sqrt(2.0))),
+                std::min(double(m->maxPercent), std::ceil(nominal * std::sqrt(2.0)))};
     }
     return {1, std::max(2.0, std::round(2.0 * watts))};
 }
@@ -56,7 +64,7 @@ inline WsprPowerResult wsprLearnPower(const QString& radio, const QString& band,
     if (!std::isfinite(reportedWatts) || reportedWatts < 0.1 * watts) return WsprPowerResult::Ignored;
     const bool hl2 = wsprIsHl2(radio);
     const double shortDb = 10.0 * std::log10(watts / reportedWatts);
-    // The SunSDR's settings are whole percents, too coarse to do better at low power.
+    // The SunSDR's and ANAN's settings are whole percents, too coarse to do better at low power.
     if (std::fabs(shortDb) <= (hl2 ? 0.5 : 1.0)) return WsprPowerResult::Good;
 
     const WsprPowerLimits lim = wsprPowerLimits(radio, watts);
@@ -68,7 +76,8 @@ inline WsprPowerResult wsprLearnPower(const QString& radio, const QString& band,
     if (hl2) {
         next = now * std::sqrt(ratio);
     } else {
-        next = std::round(now * std::pow(ratio, 1.0 / 1.2));   // power rises a little faster than percent
+        // SunSDR: power rises a little faster than percent. ANAN: with its square.
+        next = std::round(now * std::pow(ratio, wsprIsAnan(radio) ? 0.5 : 1.0 / 1.2));
         if (shortDb < 0) {
             cal.tooMuch = now;
             next = std::min(next, now - 1);

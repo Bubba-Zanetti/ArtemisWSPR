@@ -8,6 +8,7 @@
 
 #include "core/backends/sunsdr/SunSdrBackend.h"
 #include "core/backends/hl2/Hl2Backend.h"
+#include "core/backends/anan/AnanBackend.h"
 #include "core/backends/IRadioBackend.h"
 
 #include <QTimer>
@@ -33,6 +34,7 @@ constexpr double      kSpecLoHz = 1200.0;
 constexpr double      kSpecHiHz = 1800.0;
 
 constexpr double kHl2LeadSec = 0.15;       // its transmit queue holds only 250 ms
+constexpr double kAnanLeadSec = 0.06;      // the ANAN backend's holds 80 ms and drops what doesn't fit
 constexpr double kMaxSwr = 3.0;            // stop a transmission above this (radios that report it)
 constexpr double kAudioTimeoutSec = 0.65;
 } // namespace
@@ -98,6 +100,8 @@ QString WsprRxEngine::radioDisplayName() const
 {
     if (m_cfg.radio.compare(QStringLiteral("hl2"), Qt::CaseInsensitive) == 0)
         return QStringLiteral("Hermes-Lite 2");
+    if (const WsprAnanModel* m = wsprAnanModel(m_cfg.radio))
+        return QString::fromLatin1(m->name);
     return QStringLiteral("SunSDR2 DX");
 }
 
@@ -107,7 +111,10 @@ void WsprRxEngine::start()
     IRadioBackend* backend = nullptr;
     const bool useHl2 = wsprIsHl2(m_cfg.radio);
 
-    if (useHl2) {
+    if (wsprIsAnan(m_cfg.radio)) {
+        // Its DSP setup takes place inside connectRadio(), so it reports no progress.
+        backend = new AetherSDR::anan::AnanBackend();
+    } else if (useHl2) {
         auto* hl2 = new AetherSDR::hl2::Hl2Backend();
         backend = hl2;
         connect(hl2, &AetherSDR::hl2::Hl2Backend::dspSetupProgress, this,
@@ -145,6 +152,10 @@ void WsprRxEngine::start()
     req.host = m_cfg.radioHost;
     req.port = m_cfg.radioPort;
     req.serial = m_cfg.radioSerial;
+    // Protocol 2 puts the radio's streams on the ports after its command port
+    // (1024, then 1025 on). A port set here moves them all, as the tests need.
+    if (wsprIsAnan(m_cfg.radio) && m_cfg.radioPort != 0)
+        req.params.insert(QStringLiteral("anan.portBase"), int(m_cfg.radioPort) + 1);
 
     emit logLine(QStringLiteral("Connecting to %1 at %2 ...")
                      .arg(radioDisplayName(), m_cfg.radioHost));
@@ -493,6 +504,11 @@ bool WsprRxEngine::startSession(std::vector<float> mono, double sampleRateHz, do
     radio->setSpeechProcessor(false, 0);
     radio->setExternalPaEnabled(false);
     radio->setTxPower(m_cfg.txPowerPercent);
+    // The ANAN backend takes setTxPower as provisional and keys at the drive it is
+    // given here; without it, it logs a warning and uses the same figure.
+    if (wsprIsAnan(m_cfg.radio))
+        radio->invokeExtension(QStringLiteral("anan"), QStringLiteral("txHardwareDrivePercent"), 0,
+                               m_cfg.txPowerPercent);
 
     m_txClock.start();                     // monotonic: a clock correction can't disturb it
     WsprTxSession::Port port;
@@ -520,7 +536,9 @@ bool WsprRxEngine::startSession(std::vector<float> mono, double sampleRateHz, do
     port.monitor = [this](const float* audio, std::size_t n) { feedSpectrum(audio, n); };
 
     m_tx = std::make_unique<WsprTxSession>(std::move(port), sampleRateHz,
-                                           hl2 ? kHl2LeadSec : WsprTxSession::kLeadSec);
+                                           hl2 ? kHl2LeadSec
+                                               : wsprIsAnan(m_cfg.radio) ? kAnanLeadSec
+                                                                          : WsprTxSession::kLeadSec);
     m_txStarting = true;
     const bool ok = m_tx->start(std::move(mono), leadInSec, why) && m_txFault.isEmpty();
     m_txStarting = false;
@@ -694,6 +712,7 @@ void WsprRxEngine::onMeter(const QString& meterId, double value)
         else m_swrHighSince = -1;
     } else if (meterId == QLatin1String("TX:FWDPWR")) {
         if (wsprIsHl2(m_cfg.radio)) value = std::pow(10.0, value / 10.0) / 1000.0;   // sent in dBm
+        if (const WsprAnanModel* m = wsprAnanModel(m_cfg.radio)) value *= m->meterScale;
         emit txPowerWatts(value, m_swr);
         if (t < 2.0) return;                    // before the tones have settled
         m_fwdSum += value;

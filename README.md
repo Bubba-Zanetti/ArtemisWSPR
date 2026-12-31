@@ -13,7 +13,8 @@ It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT 
 | Transmit | Works on the air, heard over 14,000 km away at about 1 W | Works on the air, in limited testing |
 | Power calibration | Tested only with simulated readings | Tested only with a simulated radio |
 
-[Supported radios](docs/SUPPORTED-RADIOS.md) lists these two and the radios that could be added.
+Support for the ANAN-G2, G2-1K, 7000DLE and 8000DLE is being added. It has been tested only against a simulated radio,
+never a real one. [Supported radios](docs/SUPPORTED-RADIOS.md) lists them, and the radios that could be added.
 
 ## Download
 
@@ -44,6 +45,7 @@ limits built in are for Australia; check your own.
 
 - Make the first transmission into a dummy load, and check that the radio stops when told to.
 - A Hermes-Lite 2 needs its low-pass filter board before it goes on an antenna.
+- An ANAN transmits from ANT1. Its first power setting is kept low until calibration has seen the radio's reading.
 - Power figures come from the radio's own meter, which is approximate.
 - Transmit is always off when the program starts. [How transmitting works](docs/TRANSMIT.md) covers the safety stops.
 

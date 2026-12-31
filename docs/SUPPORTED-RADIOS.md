@@ -19,14 +19,27 @@ The work column is a rough guide to how much has to be written:
 | SunSDR2 DX | Expert Electronics network protocol | Works on the air | Works on the air |
 | Hermes-Lite 2 | openHPSDR Protocol 1 | Works on the air, limited testing | Works on the air, limited testing |
 
+## Supported, not yet tried on a real radio
+
+These use ArtemisSDR-NXT's ANAN link, which was ported from NereusSDR. They have been tested only against a simulated
+radio on the same computer, never a real one.
+
+| Radio | How it connects | Notes |
+|---|---|---|
+| ANAN-G2 (Saturn) | openHPSDR Protocol 2 | Drive is limited to 35 %. |
+| ANAN-G2-1K | openHPSDR Protocol 2 | Drive is limited to 12 %, so it can't reach full power. Thetis notes that this radio's power reading may need a different scale; if so, the reading and the calibration will be off, and the drive limit is what keeps the power down. |
+| ANAN-7000DLE (Orion MkII) | openHPSDR Protocol 2 | Drive is limited to 35 %. |
+| ANAN-8000DLE (Orion MkII) | openHPSDR Protocol 2 | Drive is limited to 30 %. Its power reading is corrected for the 8000DLE's own scale. |
+
+For all four, transmit uses the ANT1 socket, and the first power setting on each band is a cautious guess that the
+calibration then corrects. In the simulated tests, the radio link's own transmit processing put about 30 very short
+dips (a quarter of a millisecond each) into a two-minute transmission, and many more when the computer was busy.
+wsprd still decoded it well, but check the signal on a second receiver the first time.
+
 ## Could be added
 
 | Radio | How it connects | Receive and transmit | Work | Notes |
 |---|---|---|---|---|
-| ANAN-G2 (Saturn) | openHPSDR Protocol 2 | Both | Small | Uses ArtemisSDR-NXT's ANAN-7000DLE link. NereusSDR and Thetis drive the G2 the same way on the wire, and its power reading uses the same scale. |
-| ANAN-G2-1K | openHPSDR Protocol 2 | Both | Small | Same link as the G2. Its 1 kW amplifier needs a firm limit on drive, which ArtemisWSPR would set low. |
-| ANAN-7000DLE (Orion MkII) | openHPSDR Protocol 2 | Both | Small | The radio ArtemisSDR-NXT's ANAN link was written for. |
-| ANAN-8000DLE (Orion MkII) | openHPSDR Protocol 2 | Both | Small | Same link. Its power reading uses a different scale, which ArtemisWSPR would correct. |
 | ANAN-100D (Angelia), ANAN-200D (Orion) | openHPSDR Protocol 2, with Protocol 2 firmware | Both | Medium | Same link, but these radios need the high-pass filter settings in place of the band-pass ones. ArtemisSDR-NXT has that table but doesn't use it yet, so ArtemisWSPR's patch to ArtemisSDR-NXT would switch it on. |
 | ANAN-100D, ANAN-200D | openHPSDR Protocol 1 firmware | Both | Large | Needs a Protocol 1 ANAN link, as below. |
 | ANAN-10, ANAN-10E, ANAN-100, ANAN-100B (Hermes, Hermes II) | openHPSDR Protocol 1 | Both | Large | ArtemisSDR-NXT's Protocol 1 link is the Hermes-Lite 2 one, which has no Alex filter control. NereusSDR's standard Protocol 1 code would be ported. |
@@ -38,4 +51,4 @@ The work column is a rough guide to how much has to be written:
 | FlexRadio 6000 and 8000 series | SmartSDR | Both | Large | ArtemisSDR-NXT's Flex link depends on parts of the ArtemisSDR-NXT program that ArtemisWSPR doesn't build. |
 | Red Pitaya | openHPSDR Protocol 1 | | | NereusSDR has only a placeholder, so there is no code to use. |
 
-None of the radios under "Could be added" has been tried with ArtemisWSPR.
+None of the radios under "Could be added" has been tried with ArtemisWSPR, even against a simulated radio.

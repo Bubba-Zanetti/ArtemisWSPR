@@ -10,7 +10,7 @@ namespace artemiswspr {
 // stable shape to grow into.
 struct WsprConfig {
     // --- radio ---
-    QString radio = QStringLiteral("sunsdr");  // backend: "sunsdr" or "hl2"
+    QString radio = QStringLiteral("sunsdr");  // backend: "sunsdr", "hl2" or an ANAN model (WsprBands.h)
     QString radioHost;                        // radio IPv4, e.g. "192.168.1.50"
     quint16 radioPort = 0;                     // 0 = backend default control port
     QString radioSerial;                       // optional; selects freq calibration

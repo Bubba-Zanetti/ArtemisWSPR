@@ -86,11 +86,34 @@ inline bool wsprIsHl2(const QString& radio)
 {
     return radio.compare(QStringLiteral("hl2"), Qt::CaseInsensitive) == 0;
 }
+// ANAN radios, through ArtemisSDR-NXT's ANAN backend (its port of NereusSDR's Protocol 2
+// code). The G2 and G2-1K (Saturn) and the 7000DLE and 8000DLE (Orion MkII) all use it.
+// fullWatts: a guess at the output at 100 % drive, set high so the first setting
+// errs low; calibration from the radio's own reading corrects it. maxPercent: a drive
+// this app never goes above, whatever calibration says. meterScale: the backend reads
+// power with the 7000DLE's bridge figures (Thetis 0.12 V); the 8000DLE's are 0.08 V,
+// so its readings are 1.5 times too low. Thetis uses the 7000DLE figures for the G2-1K
+// too, with a note that its 1 kW amplifier needs different ones.
+struct WsprAnanModel { const char* id; const char* name; double fullWatts; int maxPercent; double meterScale; };
+inline const WsprAnanModel* wsprAnanModel(const QString& radio)
+{
+    static const WsprAnanModel models[] = {
+        {"anan-g2",      "ANAN-G2",      225.0,  35, 1.0},
+        {"anan-g2-1k",   "ANAN-G2-1K",   1500.0, 12, 1.0},
+        {"anan-7000dle", "ANAN-7000DLE", 225.0,  35, 1.0},
+        {"anan-8000dle", "ANAN-8000DLE", 300.0,  30, 1.5},
+    };
+    for (const WsprAnanModel& m : models)
+        if (radio.compare(QLatin1String(m.id), Qt::CaseInsensitive) == 0) return &m;
+    return nullptr;
+}
+inline bool wsprIsAnan(const QString& radio) { return wsprAnanModel(radio) != nullptr; }
+
 inline const QList<WsprPowerStep>& wsprPowerSteps(const QString& radio)
 {
     static const QList<WsprPowerStep> sun = {{1, 30}, {2, 33}, {5, 37}, {10, 40}};
     static const QList<WsprPowerStep> hl2 = {{0.2, 23}, {0.5, 27}, {1, 30}, {2, 33}, {5, 37}};
-    return wsprIsHl2(radio) ? hl2 : sun;
+    return wsprIsHl2(radio) ? hl2 : sun;          // ANAN: the same steps as the SunSDR
 }
 inline int wsprDbmForWatts(const QString& radio, double watts)
 {
@@ -109,11 +132,17 @@ inline int wsprDbmForWatts(const QString& radio, double watts)
 // HL2: the drive register has only 16 steps and does not go low enough, so drive
 // stays at full and the level of the transmit audio sets the power. 0.84 is just
 // under the 0.85 peak the backend limits to, and is taken as the radio's nominal 5 W.
-// Nominal in both cases: the real figure varies with band and radio.
+// ANAN: the backend's drive percent sets the DAC level, so power goes with its square.
+// Its leveler holds our audio steady, as on the SunSDR.
+// Nominal in all cases: the real figure varies with band and radio.
 struct WsprTxLevel { int percent; double amplitude; };
 inline WsprTxLevel wsprTxLevel(const QString& radio, const QString& band, double watts)
 {
     if (wsprIsHl2(radio)) return {100, 0.84 * std::sqrt(std::clamp(watts / 5.0, 0.0, 1.0))};
+    if (const WsprAnanModel* m = wsprAnanModel(radio)) {
+        const int p = int(std::lround(100.0 * std::sqrt(std::max(watts, 0.0) / m->fullWatts)));
+        return {std::clamp(p, 1, m->maxPercent), 0.5};
+    }
     if (band.compare(QStringLiteral("40m"), Qt::CaseInsensitive) == 0)
         return {watts <= 1 ? 2 : watts <= 2 ? 3 : watts <= 5 ? 7 : 13, 0.5};
     return {int(std::lround(watts)), 0.5};

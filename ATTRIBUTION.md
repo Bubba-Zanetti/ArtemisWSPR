@@ -18,6 +18,7 @@ It is independent: none of the projects or people below endorse or support it.
 | Part | From | Licence |
 |---|---|---|
 | SunSDR2 DX and Hermes-Lite 2 support | [ArtemisSDR-NXT](https://github.com/kk68/ArtemisSDR-NXT) by Kosta Kanchev K0KOZ, commit `2fa88ac` | GPL-3.0 |
+| ANAN support (openHPSDR Protocol 2) | ArtemisSDR-NXT's ANAN link, same commit, ported from [NereusSDR](https://github.com/boydsoftprez/NereusSDR) by JJ Boyd KG4VCF and contributors (checked against commit `565334a`), itself a port of Thetis | GPL-3.0 |
 | The program ArtemisSDR-NXT is based on | [AetherSDR](https://github.com/aethersdr/AetherSDR) by Jeremy KK7GWY and contributors | GPL-3.0 |
 | Signal processing | [WDSP](https://github.com/TAPR/OpenHPSDR-wdsp) by Warren Pratt NR0V | GPL-2.0 or later |
 | FFTW 3 | Matteo Frigo and Steven G. Johnson | GPL-2.0 or later |
@@ -26,10 +27,14 @@ It is independent: none of the projects or people below endorse or support it.
 
 ArtemisSDR-NXT brings in further libraries. Its `THIRD_PARTY_LICENSES` file covers them, and is included in the zip with the licence texts.
 ArtemisSDR-NXT also credits Thetis (Richard Samphire MW0LGE and the openHPSDR and PowerSDR community).
+The ANAN power-reading figures in `src/engine/WsprBands.h` and the simulated ANAN in `src/engine/FakeAnan.h` follow the
+bridge constants and packet layouts that Thetis, NereusSDR and ArtemisSDR-NXT use; no code was copied from them into this
+repository.
 Steinberg's ASIO and VST3 SDKs are not used or included.
 
 ## Services and names
 
 Spots are sent to and read from [WSPRnet](https://www.wsprnet.org/), only when the operator chooses to.
 SunSDR is a product of Expert Electronics. Hermes-Lite 2 is an open hardware project led by Steve Haynal KF7O.
+ANAN is a product of Apache Labs.
 Names are used only to say what this program works with.
