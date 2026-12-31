@@ -18,6 +18,12 @@ under **About**.
 - The transmit frequency is shown beside the power the radio reports, while transmitting and in the log afterwards.
 - The two-minute cycle clock is grey until the radio connects, and says it is running from the PC's clock and to
   press Connect.
+- A tray icon shows the state: green while receiving, red while transmitting, amber for Tune, grey when not connected.
+  Point at it for the band and last station. Its menu can open the window, turn off transmit, switch hopping and quit.
+- The taskbar button fills up over each two-minute cycle, in red while transmitting.
+- A mini window, always on top, appears when the program is minimized. It has the cycle, band, last four stations and a
+  button to stop transmitting. To turn it off, use Settings or the tray menu.
+- Optional pop-up for a new station beyond a distance you choose. It is off until you turn it on in Settings.
 
 ## 0.7 (2026-12-31)
 

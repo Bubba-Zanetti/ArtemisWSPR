@@ -75,8 +75,22 @@ public:
 };
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+    m_companion = new Companion(this);
     buildUi();
     loadSettings();
+    connect(m_companion, &Companion::openRequested, this, &MainWindow::bringToFront);
+    connect(m_companion, &Companion::disableTxRequested, this, [this] {
+        if (m_txState != WsprRxEngine::TxOff) onTxEnableClicked();     // then it only turns transmit off
+    });
+    connect(m_companion, &Companion::hopRequested, this, [this](bool on) {
+        if (m_hop->isEnabled()) m_hop->setChecked(on);
+        updateCompanion();                      // the tick must show what really happened
+    });
+    connect(m_companion, &Companion::quitRequested, this, &QWidget::close);
+    connect(m_companion, &Companion::prefsChanged, this, &MainWindow::saveSettings);
+    auto* second = new QTimer(this);
+    connect(second, &QTimer::timeout, this, &MainWindow::updateCompanion);
+    second->start(1000);
     updateFrequencyTitle();
     onLogLine(tr("ArtemisWSPR version %1").arg(QCoreApplication::applicationVersion()));
 }
@@ -435,7 +449,42 @@ void MainWindow::updateTxControls() {
     m_txStatus->setStyleSheet(on ? QStringLiteral("color:#ffb800;font-weight:bold;") : QString());
     m_cycle->setTransmitting(onAir);
     m_cycle->setConnected(m_connected, m_engine != nullptr);
+    updateCompanion();
     m_waterfall->setTxMarker(on ? m_txTone : m_txFreq->value() > m_txFreq->minimum() ? m_txFreq->value() : 0, onAir);
+}
+
+void MainWindow::updateCompanion() {
+    const QDateTime hourAgo = QDateTime::currentDateTimeUtc().addSecs(-3600);
+    while (!m_recent.isEmpty() && m_recent.last().slotUtc < hourAgo) m_recent.removeLast();
+    CompanionState s;
+    s.radio = m_txState == WsprRxEngine::TxOnAir ? CompanionState::Transmitting
+            : m_txState == WsprRxEngine::TxTuning ? CompanionState::Tuning
+            : m_connected ? CompanionState::Receiving : CompanionState::NotConnected;
+    s.txEnabled = m_txState != WsprRxEngine::TxOff;
+    s.hopping = m_hop->isChecked();
+    s.canHop = m_hop->isEnabled();
+    s.band = m_band->currentText();
+    s.frequency = s.radio == CompanionState::Transmitting || s.radio == CompanionState::Tuning
+        ? txFrequency() : tr("dial %1 MHz").arg(wsprDialForBand(s.band) / 1e6, 0, 'f', 4);
+    s.decodes = m_recent;
+    m_companion->setState(s);
+}
+
+void MainWindow::bringToFront() {
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
+}
+
+void MainWindow::showEvent(QShowEvent* e) {
+    QMainWindow::showEvent(e);
+    m_companion->start();
+}
+
+void MainWindow::changeEvent(QEvent* e) {
+    QMainWindow::changeEvent(e);
+    if (e->type() == QEvent::WindowStateChange) m_companion->setMinimized(isMinimized());
 }
 
 void MainWindow::onTxEnableClicked() {
@@ -587,6 +636,11 @@ void MainWindow::loadSettings() {
     m_cfg.agcMode     = s.value(QStringLiteral("rx/agc"), QStringLiteral("off")).toString();
     m_cfg.workDir     = s.value(QStringLiteral("log/workDir")).toString();
     m_cfg.keepSlotWav = s.value(QStringLiteral("log/keepWav"), false).toBool();
+    CompanionPrefs p;
+    p.mini    = s.value(QStringLiteral("mini/show"), p.mini).toBool();
+    p.dxAlert = s.value(QStringLiteral("dx/alert"), p.dxAlert).toBool();
+    p.dxKm    = s.value(QStringLiteral("dx/km"), p.dxKm).toInt();
+    m_companion->setPrefs(p);
 }
 
 void MainWindow::savePowerCal() {
@@ -626,6 +680,9 @@ void MainWindow::saveSettings() {
     s.setValue(QStringLiteral("rx/agc"), m_cfg.agcMode);
     s.setValue(QStringLiteral("log/workDir"), m_cfg.workDir);
     s.setValue(QStringLiteral("log/keepWav"), m_cfg.keepSlotWav);
+    s.setValue(QStringLiteral("mini/show"), m_companion->prefs().mini);
+    s.setValue(QStringLiteral("dx/alert"), m_companion->prefs().dxAlert);
+    s.setValue(QStringLiteral("dx/km"), m_companion->prefs().dxKm);
 }
 
 WsprConfig MainWindow::gatherConfig() const {
@@ -783,7 +840,7 @@ void MainWindow::onDeepToggled(bool on) {
 }
 
 void MainWindow::onSettings() {
-    SettingsDialog dlg(gatherConfig(), m_hopTxBands, this);
+    SettingsDialog dlg(gatherConfig(), m_hopTxBands, m_companion->prefs(), this);
     if (dlg.exec() == QDialog::Accepted) {
         WsprConfig c = dlg.config();
         // keep only the fields the dialog owns
@@ -811,6 +868,7 @@ void MainWindow::onSettings() {
             }, Qt::QueuedConnection);
         applyPassband();
         m_hopTxBands = dlg.hopTxBands();
+        m_companion->setPrefs(dlg.companionPrefs());
         const bool hopChanged = m_cfg.hopBands != c.hopBands;
         m_cfg.hopBands = c.hopBands;
         if (m_hop->isChecked() && m_cfg.hopBands.isEmpty()) m_hop->setChecked(false);
@@ -874,6 +932,7 @@ void MainWindow::onDspProgress(const QString& stage, int done, int total) {
 
 void MainWindow::onSpots(const QList<WsprDecodeJob::Spot>& spots) {
     if (spots.isEmpty()) return;
+    QList<CompanionState::Decode> fresh;
     while (m_spots->rowCount() > 5000) m_spots->removeRow(0);
     for (const auto& s : spots) {
         const WsprMessage m = parseWsprMessage(s.message);
@@ -896,6 +955,8 @@ void MainWindow::onSpots(const QList<WsprDecodeJob::Spot>& spots) {
         set(9, path ? QString::number(path->km, 'f', 0) : QString());
         set(10, path && path->km >= 1 ? tr("%1°").arg(path->azimuth, 0, 'f', 0) : QString());
         m_spots->scrollToBottom();
+        fresh.append({s.slotUtc, s.band, m.type && !m.call.isEmpty() ? m.call : tr("<...>"), s.snr,
+                      path ? int(std::lround(path->km)) : -1});
         m_waterfall->addLabel(s.slotUtc, s.freqMHz * 1e6 - wsprDialForBand(s.band),
                               m.type && !m.call.isEmpty() ? m.call : tr("<...>"));
 
@@ -905,6 +966,11 @@ void MainWindow::onSpots(const QList<WsprDecodeJob::Spot>& spots) {
         m_lastDt = s.dt;
         m_haveDt = true;
     }
+
+    std::sort(fresh.begin(), fresh.end(), [](const auto& a, const auto& b) { return a.snr > b.snr; });
+    m_recent = fresh + m_recent;
+    m_companion->announce(fresh);
+    updateCompanion();
 
     if (m_haveDt) {
         const double a = std::fabs(m_lastDt);
@@ -950,6 +1016,7 @@ void MainWindow::appendCsv(const WsprDecodeJob::Spot& s) {
 void MainWindow::closeEvent(QCloseEvent* e) {
     saveSettings();
     stopEngine();
+    m_companion->stop();
     e->accept();
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 #include <QDialog>
 #include "WsprConfig.h"
+#include "Companion.h"
 #include <QList>
 
 class QComboBox;
@@ -20,11 +21,12 @@ namespace artemiswspr {
 class SettingsDialog : public QDialog {
     Q_OBJECT
 public:
-    SettingsDialog(const WsprConfig& cfg, const QStringList& hopTxBands, QWidget* parent = nullptr);
+    SettingsDialog(const WsprConfig& cfg, const QStringList& hopTxBands, const CompanionPrefs& companion, QWidget* parent = nullptr);
 
     // The edited config (radio/receive/decode/logging fields only; band, call,
     // grid, upload and the live band live on the main window).
     WsprConfig config() const;
+    CompanionPrefs companionPrefs() const;
     QStringList hopTxBands() const;      // of the hop bands, those to transmit on
 
 private:
@@ -52,6 +54,10 @@ private:
     // Logging / display
     QLineEdit* m_workDir = nullptr;
     QCheckBox* m_keepWav = nullptr;
+    // While minimized
+    QCheckBox* m_mini = nullptr;
+    QCheckBox* m_dxAlert = nullptr;
+    QSpinBox* m_dxKm = nullptr;
 
     WsprConfig m_cfg;   // seed; non-edited fields pass through
 };

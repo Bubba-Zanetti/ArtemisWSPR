@@ -5,7 +5,9 @@
 // Usage: wspr-band-selftest <workdir>
 #include "AboutDialog.h"
 #include "BugReport.h"
+#include "Companion.h"
 #include "CycleIndicator.h"
+#include "SettingsDialog.h"
 #include "FakeHl2.h"
 #include "MainWindow.h"
 #include "WaterfallWidget.h"
@@ -13,9 +15,12 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QMenu>
+#include <QSystemTrayIcon>
 #include <QUrlQuery>
 #include <QDir>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QTimeZone>
 #include <QComboBox>
 #include <QPushButton>
@@ -137,6 +142,83 @@ void testReport(const QString& work)
     AboutDialog about([] { return QString(); }, [] {});
     about.grab().save(QDir(work).filePath(QStringLiteral("about.png")));
 }
+
+// Tray, tooltip, pop-up and mini window, without putting anything on the screen.
+void testCompanion(const QString& work)
+{
+    const QDateTime slot(QDate(2026, 1, 1), QTime(1, 50), QTimeZone::utc());
+    CompanionState s;
+    s.radio = CompanionState::Receiving;
+    s.band = QStringLiteral("40m");
+    s.frequency = QStringLiteral("dial 7.0386 MHz");
+    s.decodes = {{slot, s.band, QStringLiteral("VK0AAA"), -14, 6200}, {slot, s.band, QStringLiteral("ZL0BBB"), -22, 2100},
+                 {slot, s.band, QStringLiteral("<...>"), -25, -1}, {slot, s.band, QStringLiteral("K1ABC"), -27, 16500}};
+    check(companionTooltip(s, 65).contains(QStringLiteral("60 s left")) && companionTooltip(s, 65).contains(QStringLiteral("VK0AAA")),
+          QStringLiteral("tray tooltip"));
+    QSet<QString> told;
+    check(dxAlertText(s.decodes, 5000, told).startsWith(QStringLiteral("K1ABC on 40m: 16500 km")), QStringLiteral("pop-up names the farthest"));
+    check(dxAlertText(s.decodes, 5000, told).isEmpty(), QStringLiteral("and only once"));
+
+    QMenu menu;
+    MiniWindow mini(&menu);
+    mini.setClockForTest(slot.toMSecsSinceEpoch() + 83000);
+    int stops = 0;
+    QObject::connect(&mini, &MiniWindow::disableTxRequested, [&] { ++stops; });
+    auto save = [&](const char* name) { mini.grab().save(QDir(work).filePath(QString::fromLatin1(name))); };
+    auto stopButton = [&] {
+        for (auto* b : mini.findChildren<QPushButton*>()) if (b->text().endsWith(QLatin1String("TX"))) return b;
+        return static_cast<QPushButton*>(nullptr);
+    };
+    mini.setState(s);
+    check(stopButton() && stopButton()->isHidden(), QStringLiteral("mini window: no TX button while transmit is off"));
+    save("mini-rx.png");
+    s.radio = CompanionState::Transmitting;
+    s.txEnabled = true;
+    s.frequency = QStringLiteral("7.040131 MHz");
+    mini.setState(s);
+    check(!stopButton()->isHidden() && stopButton()->text() == QLatin1String("STOP TX"), QStringLiteral("STOP TX while transmitting"));
+    stopButton()->click();
+    check(stops == 1, QStringLiteral("and it asks to stop"));
+    save("mini-tx.png");
+    mini.setState(CompanionState{});
+    save("mini-off.png");
+    QImage icons(4 * 48, 48, QImage::Format_ARGB32);
+    icons.fill(QColor(32, 32, 32));
+    QPainter p(&icons);
+    for (int i = 0; i < 4; ++i) p.drawPixmap(i * 48 + 8, 8, companionIcon(CompanionState::Radio(i)).pixmap(32, 32));
+    p.end();
+    icons.save(QDir(work).filePath(QStringLiteral("icons.png")));
+    SettingsDialog(WsprConfig{}, {}, CompanionPrefs{}).grab().save(QDir(work).filePath(QStringLiteral("settings.png")));
+}
+
+// Run by hand with "ui": the real window minimized for a few seconds. Not connected to anything.
+int testOnScreen()
+{
+    QSettings().clear();
+    MainWindow w;
+    auto* c = w.findChild<Companion*>();
+    w.show();
+    waitFor([] { return false; }, 700);
+    check(c->tray()->isVisible() && !c->mini()->isVisible(), QStringLiteral("tray icon, and no mini window yet"));
+    w.showMinimized();
+    check(waitFor([&] { return c->mini()->isVisible(); }, 2000), QStringLiteral("mini window appears when minimized"));
+    check(w.isMinimized(), QStringLiteral("and the main window stays minimized"));
+    waitFor([] { return false; }, 1500);
+    check(c->mini()->isVisible(), QStringLiteral("and stays there"));
+    for (auto* b : c->mini()->findChildren<QPushButton*>()) if (b->text() == QLatin1String("Open")) b->click();
+    check(waitFor([&] { return !w.isMinimized() && !c->mini()->isVisible(); }, 2000), QStringLiteral("Open brings the window back"));
+    CompanionPrefs off;
+    off.mini = false;
+    c->setPrefs(off);
+    w.showMinimized();
+    waitFor([] { return false; }, 700);
+    check(!c->mini()->isVisible(), QStringLiteral("switched off, it stays away"));
+    QTimer::singleShot(0, c, [c] { emit c->quitRequested(); });
+    QTimer::singleShot(5000, qApp, [] { QCoreApplication::exit(9); });
+    const bool quit = QApplication::exec() == 0;    // 9 = it never ended
+    check(!w.isVisible() && !c->tray()->isVisible() && quit, QStringLiteral("Quit closes everything"));
+    return g_failures ? 1 : 0;
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -152,7 +234,9 @@ int main(int argc, char** argv)
     qRegisterMetaType<QList<artemiswspr::WsprDecodeJob::Spot>>("QList<artemiswspr::WsprDecodeJob::Spot>");
     qRegisterMetaType<QVector<float>>("QVector<float>");
 
+    if (argc > 2 && qstrcmp(argv[2], "ui") == 0) return testOnScreen();
     testReport(work);
+    testCompanion(work);
     testWaterfall(work);
 
     QThread radioThread;
@@ -212,6 +296,11 @@ int main(int argc, char** argv)
         connectBtn->click();
         agrees(QStringLiteral("40m"), false, 90000);
         check(cycle->isConnected(), QStringLiteral("and normal once connected"));
+        auto* companion = w.findChild<Companion*>();
+        check(companion->tray()->toolTip().contains(QStringLiteral("Receiving")), QStringLiteral("the tray says Receiving"));
+        QAction* hopItem = nullptr;
+        for (auto* a : companion->tray()->contextMenu()->actions()) if (a->text().startsWith(QLatin1String("Hop"))) hopItem = a;
+        check(hopItem && hopItem->isEnabled() && !hopItem->isChecked(), QStringLiteral("tray menu: hopping is off"));
         auto* wf = w.findChild<WaterfallWidget*>();
         wf->resize(900, 400);
         auto noiseAbove = [&] { return brightness(wf, 1640, 1690); };
@@ -229,7 +318,9 @@ int main(int argc, char** argv)
         hop->setChecked(true);
         agrees(QStringLiteral("40m"), true, 3000);
         agrees(QStringLiteral("15m"), true, 125000);   // moves at the next even minute
-        hop->setChecked(false);
+        check(hopItem->isChecked(), QStringLiteral("tray menu: hopping is on"));
+        hopItem->trigger();
+        check(!hop->isChecked(), QStringLiteral("the tray turns hopping off"));
         agrees(QStringLiteral("15m"), false, 3000);
         band->setCurrentText(QStringLiteral("40m"));
         agrees(QStringLiteral("40m"), false, 3000);

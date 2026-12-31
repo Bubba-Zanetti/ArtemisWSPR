@@ -4,6 +4,7 @@
 #include <QRect>
 #include "WsprConfig.h"
 #include "WsprDecodeJob.h"
+#include "Companion.h"
 
 class QComboBox;
 class QLineEdit;
@@ -79,6 +80,10 @@ private:
     QString csvPath() const;
     QString effectiveWorkDir() const;         // configured dir, or wspr-work beside the app
     void closeEvent(QCloseEvent*) override;
+    void showEvent(QShowEvent*) override;
+    void changeEvent(QEvent*) override;
+    void updateCompanion();                   // tray, taskbar and mini window
+    void bringToFront();
     void fitSpotPanelLater();
     void fitSpotPanel();                      // widen or narrow the window for the panel
 
@@ -129,6 +134,9 @@ private:
     WsprRxEngine* m_engine = nullptr;
     QThread*      m_engineThread = nullptr;
     bool          m_connected = false;
+
+    Companion* m_companion = nullptr;
+    QList<CompanionState::Decode> m_recent;   // newest first, about the last hour
 
     QStringList m_hopTxBands;
     WsprConfig m_cfg;     // persisted config (radio/receive/decode/logging)

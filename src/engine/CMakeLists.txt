@@ -220,6 +220,7 @@ add_executable(artemis-wspr-gui WIN32
     gui/SpotDbPanel.cpp
     gui/AboutDialog.cpp
     gui/BugReport.cpp
+    gui/Companion.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/version.rc"
     WsprnetQuery.cpp
     WsprRxEngine.cpp
@@ -244,7 +245,7 @@ if(MSVC)
     target_link_options(artemis-wspr-gui PRIVATE /STACK:16777216)
 endif()
 if(WIN32)
-    target_link_libraries(artemis-wspr-gui PRIVATE iphlpapi)
+    target_link_libraries(artemis-wspr-gui PRIVATE iphlpapi ole32)
 endif()
 
 # The same window, driven against a simulated radio on 127.0.0.1.
@@ -257,6 +258,7 @@ add_executable(wspr-band-selftest
     gui/SpotDbPanel.cpp
     gui/AboutDialog.cpp
     gui/BugReport.cpp
+    gui/Companion.cpp
     WsprnetQuery.cpp
     WsprRxEngine.cpp
     WsprDecodeJob.cpp
@@ -280,7 +282,7 @@ if(MSVC)
     target_link_options(wspr-band-selftest PRIVATE /STACK:16777216)
 endif()
 if(WIN32)
-    target_link_libraries(wspr-band-selftest PRIVATE iphlpapi)
+    target_link_libraries(wspr-band-selftest PRIVATE iphlpapi ole32)
 endif()
 
 # Runtime DLLs beside the GUI exe (FFTW + portaudio), same as the console target.

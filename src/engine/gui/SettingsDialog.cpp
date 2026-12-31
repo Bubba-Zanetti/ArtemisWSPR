@@ -20,7 +20,8 @@
 
 namespace artemiswspr {
 
-SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, QWidget* parent)
+SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, const CompanionPrefs& companion,
+                               QWidget* parent)
     : QDialog(parent), m_cfg(cfg) {
     setWindowTitle(tr("ArtemisWSPR Settings"));
     setModal(true);
@@ -172,6 +173,31 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     });
     fTx->addWidget(m_forgetCal, 0, Qt::AlignLeft);
     right->addWidget(gTx);
+
+    // --- While minimized ---
+    auto* gMini = new QGroupBox(tr("While minimized"), this);
+    auto* fMini = new QVBoxLayout(gMini);
+    m_mini = new QCheckBox(tr("Show the mini window"), gMini);
+    m_mini->setChecked(companion.mini);
+    m_mini->setToolTip(tr("A small window, always on top, with the time slot, band and last few stations."));
+    fMini->addWidget(m_mini);
+    auto* dxRow = new QHBoxLayout();
+    m_dxAlert = new QCheckBox(tr("Pop up for a new station beyond"), gMini);
+    m_dxAlert->setChecked(companion.dxAlert);
+    m_dxAlert->setToolTip(tr("Whether minimized or not. Each station once per band, until the program closes."));
+    m_dxKm = new QSpinBox(gMini);
+    m_dxKm->setRange(100, 20000);
+    m_dxKm->setSingleStep(500);
+    m_dxKm->setSuffix(tr(" km"));
+    m_dxKm->setValue(companion.dxKm);
+    m_dxKm->setEnabled(companion.dxAlert);
+    m_dxKm->setAccessibleName(tr("Pop-up distance"));
+    connect(m_dxAlert, &QCheckBox::toggled, m_dxKm, &QWidget::setEnabled);
+    dxRow->addWidget(m_dxAlert);
+    dxRow->addWidget(m_dxKm);
+    dxRow->addStretch();
+    fMini->addLayout(dxRow);
+    right->addWidget(gMini);
     right->addStretch();
 
     // --- Logging ---
@@ -244,6 +270,10 @@ WsprConfig SettingsDialog::config() const {
     c.workDir     = m_workDir->text().trimmed();
     c.keepSlotWav = m_keepWav->isChecked();
     return c;
+}
+
+CompanionPrefs SettingsDialog::companionPrefs() const {
+    return {m_mini->isChecked(), m_dxAlert->isChecked(), m_dxKm->value()};
 }
 
 QStringList SettingsDialog::hopTxBands() const {
