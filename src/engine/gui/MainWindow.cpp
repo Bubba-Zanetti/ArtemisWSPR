@@ -434,7 +434,7 @@ void MainWindow::updateTxControls() {
     m_txStatus->setText(s);
     m_txStatus->setStyleSheet(on ? QStringLiteral("color:#ffb800;font-weight:bold;") : QString());
     m_cycle->setTransmitting(onAir);
-    m_cycle->setConnected(m_connected);
+    m_cycle->setConnected(m_connected, m_engine != nullptr);
     m_waterfall->setTxMarker(on ? m_txTone : m_txFreq->value() > m_txFreq->minimum() ? m_txFreq->value() : 0, onAir);
 }
 
@@ -696,6 +696,7 @@ void MainWindow::startEngine() {
 
     m_connect->setText(tr("Disconnect"));
     statusBar()->showMessage(tr("Connecting to %1 …").arg(c.radioHost));
+    updateTxControls();
 }
 
 void MainWindow::stopEngine() {

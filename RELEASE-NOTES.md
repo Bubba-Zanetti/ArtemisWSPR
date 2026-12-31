@@ -16,7 +16,8 @@ under **About**.
   the browser. Diagnostics leave out your call, grid, radio address and folder names. After an error, a **Report this**
   button appears at the bottom of the window.
 - The transmit frequency is shown beside the power the radio reports, while transmitting and in the log afterwards.
-- The two-minute cycle clock is grey until the radio connects, and says it is running from the PC's clock.
+- The two-minute cycle clock is grey until the radio connects, and says it is running from the PC's clock and to
+  press Connect.
 
 ## 0.7 (2026-12-31)
 

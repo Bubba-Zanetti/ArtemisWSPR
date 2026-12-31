@@ -83,9 +83,12 @@ void CycleIndicator::paintEvent(QPaintEvent*)
 
     if (!m_connected) {
         p.setPen(QColor(0x1f, 0x29, 0x37));
-        const QString full = QStringLiteral("Radio not connected. The time slot is running from this PC's clock.");
+        const QString full = QStringLiteral("Radio not connected. The time slot is running from this PC's clock.")
+            + (m_trying ? QString() : QStringLiteral(" Press Connect to continue."));
         const bool fits = p.fontMetrics().horizontalAdvance(full) + 12 < bar.width();
-        p.drawText(bar, Qt::AlignCenter, fits ? full : QStringLiteral("Radio not connected. PC clock running."));
+        p.drawText(bar, Qt::AlignCenter, fits ? full
+            : m_trying ? QStringLiteral("Radio not connected. PC clock running.")
+                       : QStringLiteral("PC clock running. Press Connect to continue."));
     }
 
     // Marker line at now.

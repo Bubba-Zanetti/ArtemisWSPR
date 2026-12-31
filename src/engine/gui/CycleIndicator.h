@@ -17,7 +17,8 @@ public:
     explicit CycleIndicator(QWidget* parent = nullptr);
     QSize sizeHint() const override { return QSize(360, 92); }
     void setTransmitting(bool on) { m_tx = on; update(); }
-    void setConnected(bool on) { m_connected = on; update(); }
+    // trying: Connect has been pressed, so don't ask for it.
+    void setConnected(bool on, bool trying) { m_connected = on; m_trying = trying; update(); }
     bool isConnected() const { return m_connected; }
 
 protected:
@@ -27,6 +28,7 @@ private:
     QTimer* m_timer;
     bool m_tx = false;
     bool m_connected = false;
+    bool m_trying = false;
 };
 
 } // namespace artemiswspr
