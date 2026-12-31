@@ -18,7 +18,9 @@
 #include "WsprEncoder.h"
 #include "WsprRxEngine.h"
 
+#include "DebugLog.h"
 #include "FakeHl2.h"
+#include <QDir>
 
 namespace {
 // Level at a frequency relative to the transmit frequency, 1.0 = a full-scale tone.
@@ -61,6 +63,7 @@ int main(int argc, char** argv)
     cfg.bands = {QStringLiteral("40m")};
     cfg.wsprdExe = a.at(1);
     cfg.workDir = a.at(2);
+    if (listen) check(DebugLog::instance().setFolder(QDir(cfg.workDir).filePath(QStringLiteral("debug-logs"))), QStringLiteral("debug log opens"));
     WsprRxEngine engine(cfg);
     QStringList log;
     int state = -1;
@@ -97,6 +100,11 @@ int main(int argc, char** argv)
                 && std::abs(s.snr + 20) <= 3;
         check(right && spots.size() == 1, QStringLiteral("the station, at the right frequency, time and strength"));
         check(radio.keyUps == 0, QStringLiteral("never keyed"));
+        const QStringList lines = DebugLog::instance().tail(60);
+        for (const char* text : {"s of audio, closed", "rounded to silence", ": 1 stations in"}) {
+            const QStringList found = lines.filter(QString::fromLatin1(text));
+            check(!found.isEmpty(), QStringLiteral("debug log: %1").arg(found.isEmpty() ? QString::fromLatin1(text) : found.last()));
+        }
     } else if (mode == QLatin1String("cal")) {
         radio.gain = 0.8;                                      // gives 64 % of the power it should
         engine.setPowerCalibration(true, {});
@@ -151,6 +159,18 @@ int main(int argc, char** argv)
                   QStringLiteral("no other sideband, no carrier"));
             engine.disarmTx(QStringLiteral("test"));
         }
+        // A slow clock: the radio must be told a higher frequency at once, for transmit too.
+        roomInSlot(15);
+        engine.setFrequencyCorrection(-1.65);
+        engine.armTx(1, 0, 1520.0, {QStringLiteral("40m")});
+        engine.tuneTx(true);
+        check(waitFor([&] { return radio.keyed.load(); }, 1000), QStringLiteral("keys after a frequency correction"));
+        waitFor([] { return false; }, 500);
+        engine.tuneTx(false);
+        waitFor([&] { return !radio.keyed; }, 2000);
+        check(std::abs(double(radio.txHz) - (dial + 11.6)) <= 1.0,
+              QStringLiteral("-1.650 ppm moves transmit up 11.6 Hz on 40m (%1)").arg(double(radio.txHz) - dial));
+        engine.disarmTx(QStringLiteral("test"));
     } else {
         const bool bad = mode == QLatin1String("swr");
         if (bad) radio.reflection = 0.6;                       // SWR 4

@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 #include "AboutDialog.h"
 #include "BugReport.h"
+#include "DebugLog.h"
 #include "WaterfallWidget.h"
 #include "CycleIndicator.h"
 #include "SettingsDialog.h"
@@ -12,6 +13,7 @@
 
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QProcess>
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QSysInfo>
@@ -93,6 +95,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     second->start(1000);
     updateFrequencyTitle();
     onLogLine(tr("ArtemisWSPR version %1").arg(QCoreApplication::applicationVersion()));
+    applyDebugLog();
 }
 
 void MainWindow::updateFrequencyTitle() {
@@ -455,6 +458,7 @@ void MainWindow::updateTxControls() {
 
 void MainWindow::updateCompanion() {
     const QDateTime hourAgo = QDateTime::currentDateTimeUtc().addSecs(-3600);
+    if (DebugLog::on() && m_clockLogged < hourAgo) logPcClock();
     while (!m_recent.isEmpty() && m_recent.last().slotUtc < hourAgo) m_recent.removeLast();
     CompanionState s;
     s.radio = m_txState == WsprRxEngine::TxOnAir ? CompanionState::Transmitting
@@ -636,6 +640,7 @@ void MainWindow::loadSettings() {
     m_cfg.agcMode     = s.value(QStringLiteral("rx/agc"), QStringLiteral("off")).toString();
     m_cfg.workDir     = s.value(QStringLiteral("log/workDir")).toString();
     m_cfg.keepSlotWav = s.value(QStringLiteral("log/keepWav"), false).toBool();
+    m_debugLog = s.value(QStringLiteral("log/debug"), false).toBool();
     CompanionPrefs p;
     p.mini    = s.value(QStringLiteral("mini/show"), p.mini).toBool();
     p.dxAlert = s.value(QStringLiteral("dx/alert"), p.dxAlert).toBool();
@@ -680,6 +685,7 @@ void MainWindow::saveSettings() {
     s.setValue(QStringLiteral("rx/agc"), m_cfg.agcMode);
     s.setValue(QStringLiteral("log/workDir"), m_cfg.workDir);
     s.setValue(QStringLiteral("log/keepWav"), m_cfg.keepSlotWav);
+    s.setValue(QStringLiteral("log/debug"), m_debugLog);
     s.setValue(QStringLiteral("mini/show"), m_companion->prefs().mini);
     s.setValue(QStringLiteral("dx/alert"), m_companion->prefs().dxAlert);
     s.setValue(QStringLiteral("dx/km"), m_companion->prefs().dxKm);
@@ -840,9 +846,11 @@ void MainWindow::onDeepToggled(bool on) {
 }
 
 void MainWindow::onSettings() {
-    SettingsDialog dlg(gatherConfig(), m_hopTxBands, m_companion->prefs(), this);
+    SettingsDialog dlg(gatherConfig(), m_hopTxBands, m_companion->prefs(), m_debugLog, this);
     if (dlg.exec() == QDialog::Accepted) {
         WsprConfig c = dlg.config();
+        const WsprConfig before = m_cfg;
+        const bool running = m_engine != nullptr;
         // keep only the fields the dialog owns
         const bool otherRadio = m_cfg.radio != c.radio;
         m_cfg.radio = c.radio;
@@ -867,6 +875,11 @@ void MainWindow::onSettings() {
                 e->setPowerCalibration(on, cal);
             }, Qt::QueuedConnection);
         applyPassband();
+        if (m_engine)
+            QMetaObject::invokeMethod(m_engine, [e = m_engine, ppm = c.freqCorrectionPpm] {
+                e->setFrequencyCorrection(ppm);
+            }, Qt::QueuedConnection);
+        m_debugLog = dlg.debugLog();
         m_hopTxBands = dlg.hopTxBands();
         m_companion->setPrefs(dlg.companionPrefs());
         const bool hopChanged = m_cfg.hopBands != c.hopBands;
@@ -875,13 +888,69 @@ void MainWindow::onSettings() {
         else if (m_hop->isChecked() && hopChanged) onHopToggled(true);
         saveSettings();
         updateTxControls();
-        onLogLine(tr("Settings saved. Radio/receive changes apply on next Connect."));
+        applyDebugLog();
+        // Everything else is in use already.
+        QStringList later;
+        if (before.radio != c.radio || before.radioHost != c.radioHost || before.radioPort != c.radioPort
+            || before.radioSerial != c.radioSerial) later << tr("radio");
+        if (before.agcMode != c.agcMode) later << tr("AGC");
+        if (before.workDir != c.workDir) later << tr("work folder");
+        if (before.keepSlotWav != c.keepSlotWav) later << tr("keeping WAVs");
+        if (before.txSixCharGrid != c.txSixCharGrid) later << tr("6-character grid");
+        onLogLine(!running || later.isEmpty() ? tr("Settings saved.")
+            : tr("Settings saved. Disconnect and connect again to use the new: %1.").arg(later.join(tr(", "))));
+        auto changed = [](const QString& what, const QVariant& was, const QVariant& now) {
+            if (was != now) DebugLog::write(QStringLiteral("settings"), QStringLiteral("%1: %2 -> %3")
+                                                .arg(what, was.toString(), now.toString()));
+        };
+        changed(QStringLiteral("radio"), before.radio, c.radio);
+        changed(QStringLiteral("host"), before.radioHost, c.radioHost);
+        changed(QStringLiteral("port"), before.radioPort, c.radioPort);
+        changed(QStringLiteral("correction ppm"), before.freqCorrectionPpm, c.freqCorrectionPpm);
+        changed(QStringLiteral("passband low"), before.audioLowHz, c.audioLowHz);
+        changed(QStringLiteral("passband high"), before.audioHighHz, c.audioHighHz);
+        changed(QStringLiteral("AGC"), before.agcMode, c.agcMode);
+        changed(QStringLiteral("keep WAV"), before.keepSlotWav, c.keepSlotWav);
+        changed(QStringLiteral("6-character grid"), before.txSixCharGrid, c.txSixCharGrid);
+        changed(QStringLiteral("power calibration"), before.powerCalibrate, c.powerCalibrate);
+        changed(QStringLiteral("hop bands"), before.hopBands.join(QLatin1Char(' ')), c.hopBands.join(QLatin1Char(' ')));
     }
 }
 
 // ---- engine signal handlers ----
 
+void MainWindow::applyDebugLog() {
+    const bool was = DebugLog::on();
+    const QString folder = QDir(effectiveWorkDir()).filePath(QStringLiteral("debug-logs"));
+    if (!DebugLog::instance().setFolder(m_debugLog ? folder : QString())) {
+        onLogLine(tr("The debug log can't be written to %1").arg(folder));
+        return;
+    }
+    if (!was && DebugLog::on()) {
+        onLogLine(tr("Debug log on. It is kept for a week in %1").arg(folder));
+        DebugLog::write(QStringLiteral("app"), QStringLiteral("version %1 on %2, radio %3, correction %4 ppm, passband %5 to %6 Hz")
+            .arg(QCoreApplication::applicationVersion(), QSysInfo::prettyProductName(), m_cfg.radio)
+            .arg(m_cfg.freqCorrectionPpm).arg(m_cfg.audioLowHz).arg(m_cfg.audioHighHz));
+        logPcClock();
+    }
+}
+
+// What Windows says about its own time keeping. Asks this computer only, not the internet.
+void MainWindow::logPcClock() {
+    m_clockLogged = QDateTime::currentDateTimeUtc();
+#ifdef Q_OS_WIN
+    auto* p = new QProcess(this);
+    connect(p, &QProcess::finished, this, [p] {
+        DebugLog::write(QStringLiteral("clock"), QString::fromLocal8Bit(p->readAllStandardOutput()).trimmed());
+        p->deleteLater();
+    });
+    connect(p, &QProcess::errorOccurred, p, &QObject::deleteLater);
+    p->start(QStringLiteral("w32tm"), {QStringLiteral("/query"), QStringLiteral("/status"), QStringLiteral("/verbose")});
+#endif
+}
+
 void MainWindow::onLogLine(const QString& text) {
+    DebugLog::write(QStringLiteral("log"), text);
     m_log->appendPlainText(QStringLiteral("%1  %2")
         .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss")), text));
     for (const char* error : {"Connection error", "Decode error", "Transmit failed", "Decoder not found"})
@@ -904,6 +973,14 @@ QString MainWindow::diagnostics() const {
         QString(), tr("Latest log lines (UTC):")};
     const QStringList log = m_log->toPlainText().split(QLatin1Char('\n'));
     out += log.mid(std::max<qsizetype>(0, log.size() - 60));
+    if (DebugLog::on()) {
+        // GitHub takes about 65,000 characters.
+        QStringList detail = DebugLog::instance().tail(300);
+        qsizetype size = 0;
+        for (const QString& l : detail) size += l.size() + 1;
+        while (size > 45000) size -= detail.takeFirst().size() + 1;
+        out << QString() << tr("Debug log (UTC):") << detail;
+    }
     return QStringLiteral("```\n%1\n```\n").arg(scrubReport(out.join(QLatin1Char('\n')), c.reporterCall,
         c.reporterGrid, c.radioHost, c.radioSerial));
 }

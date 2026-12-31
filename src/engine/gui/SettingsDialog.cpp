@@ -17,11 +17,12 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTimer>
+#include <cmath>
 
 namespace artemiswspr {
 
 SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, const CompanionPrefs& companion,
-                               QWidget* parent)
+                               bool debugLog, QWidget* parent)
     : QDialog(parent), m_cfg(cfg) {
     setWindowTitle(tr("ArtemisWSPR Settings"));
     setModal(true);
@@ -85,9 +86,21 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     m_ppm->setSingleStep(0.01);
     m_ppm->setSuffix(tr(" ppm"));
     m_ppm->setValue(cfg.freqCorrectionPpm);
-    m_ppm->setToolTip(tr("Applies to receive and transmit. If stations of known frequency are spotted too low, "
-                         "raise this: 1 ppm is 7 Hz on 40 m and 14 Hz on 20 m."));
+    m_ppm->setToolTip(tr("Applies to receive and transmit, as soon as you press OK. If stations of known frequency "
+                         "are spotted too low, or yours is heard too high, raise this."));
     fRadio->addRow(tr("Frequency correction:"), m_ppm);
+    auto* ppmNote = new QLabel(gRadio);
+    ppmNote->setStyleSheet(QStringLiteral("color:#789;"));
+    fRadio->addRow(QString(), ppmNote);
+    // In Hz, so that a slipped decimal point is easy to see.
+    auto showPpm = [ppmNote](double ppm) {
+        auto hz = [ppm](const char* band) { return -ppm * 1e-6 * wsprDialForBand(QString::fromLatin1(band)); };
+        ppmNote->setText(ppm == 0 ? tr("No correction")
+            : tr("Moves the radio %1: %2 Hz on 40m, %3 Hz on 20m").arg(ppm < 0 ? tr("up") : tr("down"))
+                  .arg(std::abs(hz("40m")), 0, 'f', 1).arg(std::abs(hz("20m")), 0, 'f', 1));
+    };
+    showPpm(cfg.freqCorrectionPpm);
+    connect(m_ppm, &QDoubleSpinBox::valueChanged, ppmNote, showPpm);
     root->addWidget(gRadio);
 
     // --- Receive ---
@@ -209,6 +222,11 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     m_keepWav->setChecked(cfg.keepSlotWav);
     fLog->addRow(tr("Work dir:"), m_workDir);
     fLog->addRow(QString(), m_keepWav);
+    m_debugLog = new QCheckBox(tr("Keep a detailed debug log for a week"), gLog);
+    m_debugLog->setChecked(debugLog);
+    m_debugLog->setToolTip(tr("For finding faults. Written to debug-logs in the work folder, on this computer only. "
+                              "Copy diagnostics then includes its latest lines."));
+    fLog->addRow(QString(), m_debugLog);
     root->addWidget(gLog);
     root->addStretch();
 
@@ -271,6 +289,8 @@ WsprConfig SettingsDialog::config() const {
     c.keepSlotWav = m_keepWav->isChecked();
     return c;
 }
+
+bool SettingsDialog::debugLog() const { return m_debugLog->isChecked(); }
 
 CompanionPrefs SettingsDialog::companionPrefs() const {
     return {m_mini->isChecked(), m_dxAlert->isChecked(), m_dxKm->value()};

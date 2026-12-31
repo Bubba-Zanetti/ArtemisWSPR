@@ -24,6 +24,16 @@ under **About**.
 - A mini window, always on top, appears when the program is minimized. It has the cycle, band, last four stations and a
   button to stop transmitting. To turn it off, use Settings or the tray menu.
 - Optional pop-up for a new station beyond a distance you choose. It is off until you turn it on in Settings.
+- Optional detailed debug log, under **Settings > Logging**: tuning sums, settings changes, the level of each recording,
+  slot timing, the PC clock and radio messages. One file a day, kept for a week on your computer. When it is on, Copy
+  diagnostics includes its latest lines.
+
+**Changed**
+
+- **Frequency correction** applies as soon as you press OK, without reconnecting. Settings shows it in Hz too, so that a
+  slipped decimal point is easy to see.
+- The log says when the transmit frequency was picked at random. It is picked each time you press Enable TX, unless you
+  set one.
 
 ## 0.7 (2026-12-31)
 

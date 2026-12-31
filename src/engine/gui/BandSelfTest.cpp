@@ -7,6 +7,7 @@
 #include "BugReport.h"
 #include "Companion.h"
 #include "CycleIndicator.h"
+#include "DebugLog.h"
 #include "SettingsDialog.h"
 #include "FakeHl2.h"
 #include "MainWindow.h"
@@ -188,7 +189,9 @@ void testCompanion(const QString& work)
     for (int i = 0; i < 4; ++i) p.drawPixmap(i * 48 + 8, 8, companionIcon(CompanionState::Radio(i)).pixmap(32, 32));
     p.end();
     icons.save(QDir(work).filePath(QStringLiteral("icons.png")));
-    SettingsDialog(WsprConfig{}, {}, CompanionPrefs{}).grab().save(QDir(work).filePath(QStringLiteral("settings.png")));
+    WsprConfig cfg;
+    cfg.freqCorrectionPpm = -1.65;
+    SettingsDialog(cfg, {}, CompanionPrefs{}, false).grab().save(QDir(work).filePath(QStringLiteral("settings.png")));
 }
 
 // Run by hand with "ui": the real window minimized for a few seconds. Not connected to anything.
@@ -257,6 +260,15 @@ int main(int argc, char** argv)
         s.setValue(QStringLiteral("rx/band"), QStringLiteral("40m"));
         s.setValue(QStringLiteral("hop/bands"), QStringList{QStringLiteral("15m")});
         s.setValue(QStringLiteral("log/workDir"), work);
+        s.setValue(QStringLiteral("log/debug"), true);
+        s.setValue(QStringLiteral("radio/ppm"), -1.65);
+        QDir logs(QDir(work).filePath(QStringLiteral("debug-logs")));
+        logs.mkpath(QStringLiteral("."));
+        for (const auto& f : logs.entryList({QStringLiteral("debug-*.log")}, QDir::Files)) logs.remove(f);
+        for (const char* f : {"debug-20200101.log", "debug-notes.log"}) {
+            QFile old(logs.filePath(QString::fromLatin1(f)));
+            check(old.open(QIODevice::WriteOnly), QStringLiteral("test file"));
+        }
     }
     {
         MainWindow w;                                  // not shown
@@ -330,6 +342,19 @@ int main(int argc, char** argv)
         connectBtn->click();
         check(!cycle->isConnected(), QStringLiteral("and grey again after disconnecting"));
         check(radio.keyUps == 0, QStringLiteral("never keyed"));
+        const QStringList lines = DebugLog::instance().tail(5000);
+        auto has = [&](const char* text) { return !lines.filter(QString::fromUtf8(text)).isEmpty(); };
+        check(has("40m: dial 7038600.0 Hz, correction -1.650 ppm = 11.6 Hz, radio told 7038611.6 Hz"),
+              QStringLiteral("debug log: the tuning sum"));
+        check(has(" log ") && has(" clock "), QStringLiteral("debug log: window log and PC clock"));
+        const QDir logs(QDir(work).filePath(QStringLiteral("debug-logs")));
+        check(!logs.exists(QStringLiteral("debug-20200101.log")) && logs.exists(QStringLiteral("debug-notes.log")),
+              QStringLiteral("removes its own old files, and nothing else"));
+        DebugLog::instance().setFolder(QString());
+        const auto size = QFileInfo(logs.filePath(logs.entryList({QStringLiteral("debug-2*.log")}).value(0))).size();
+        DebugLog::write(QStringLiteral("test"), QStringLiteral("off"));
+        check(size > 0 && QFileInfo(logs.filePath(logs.entryList({QStringLiteral("debug-2*.log")}).value(0))).size() == size,
+              QStringLiteral("writes nothing when off"));
     }
     radioThread.quit();
     radioThread.wait();

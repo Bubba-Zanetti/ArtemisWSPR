@@ -63,6 +63,8 @@ private slots:
 private:
     void buildUi();
     void updateFrequencyTitle();
+    void applyDebugLog();                    // m_debugLog -> file
+    void logPcClock();
     QString diagnostics() const;             // for a bug report, with private details taken out
     void reportBug();
     void applyPassband();                    // m_cfg passband -> waterfall and engine
@@ -135,6 +137,8 @@ private:
     QThread*      m_engineThread = nullptr;
     bool          m_connected = false;
 
+    bool m_debugLog = false;
+    QDateTime m_clockLogged;
     Companion* m_companion = nullptr;
     QList<CompanionState::Decode> m_recent;   // newest first, about the last hour
 

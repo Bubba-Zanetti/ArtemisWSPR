@@ -1,4 +1,5 @@
 #include "WsprDecodeJob.h"
+#include "DebugLog.h"
 
 #include <QProcess>
 #include <QDir>
@@ -51,6 +52,29 @@ static float slotGain(const std::vector<float>& samples)
     return (1000.0f / 32767.0f) / std::max(*mid, 1e-20f);
 }
 
+// How loud the slot was, and what the 16-bit file did to it.
+static QString describeAudio(const std::vector<float>& samples, float gain)
+{
+    const double n = double(std::max<std::size_t>(1, samples.size()));
+    double peak = 0, sum = 0;
+    std::size_t none = 0, lostRaw = 0, lost = 0, clipped = 0, bad = 0;
+    for (const float s : samples) {
+        if (!std::isfinite(s)) { ++bad; continue; }
+        const double a = std::fabs(double(s));
+        peak = std::max(peak, a);
+        sum += a * a;
+        if (a == 0) { ++none; continue; }
+        if (a * 32767 < 0.5) ++lostRaw;
+        if (a * gain * 32767 < 0.5) ++lost;
+        if (a * gain > 1) ++clipped;
+    }
+    auto db = [](double v) { return QString::number(20 * std::log10(std::max(v, 1e-20)), 'f', 1); };
+    auto share = [n](std::size_t k) { return QString::number(100.0 * double(k) / n, 'f', 2); };
+    return QStringLiteral("peak %1 dBFS, rms %2 dBFS, raised %3 dB; %4 % exactly zero, %5 % rounded to silence "
+                          "(%6 % without raising), %7 % clipped, %8 bad samples")
+        .arg(db(peak), db(std::sqrt(sum / n)), db(gain), share(none), share(lost), share(lostRaw), share(clipped)).arg(bad);
+}
+
 bool WsprDecodeJob::writeWav(const QString& path, const std::vector<float>& samples)
 {
     const quint32 rate = 12000;
@@ -74,6 +98,7 @@ bool WsprDecodeJob::writeWav(const QString& path, const std::vector<float>& samp
     pcm.resize(int(samples.size()) * 2);
     char* p = pcm.data();
     const float gain = slotGain(samples);
+    if (DebugLog::on()) DebugLog::write(QStringLiteral("audio"), describeAudio(samples, gain));
     for (float s : samples) {
         if (!std::isfinite(s)) s = 0.0f;
         int v = int(std::lround(std::clamp(s * gain, -1.0f, 1.0f) * 32767.0f));
@@ -130,12 +155,23 @@ void WsprDecodeJob::start(const std::vector<float>& samples12k,
         }
         const QString out = QString::fromUtf8(m_proc->readAllStandardOutput());
         const QList<Spot> spots = parseStdout(out, m_slotUtc);
+        if (DebugLog::on()) {
+            std::vector<double> dts;
+            for (const Spot& s : spots) dts.push_back(s.dt);
+            std::sort(dts.begin(), dts.end());
+            DebugLog::write(QStringLiteral("decode"), QStringLiteral("%1 UTC: %2 stations in %3 s%4")
+                .arg(m_slotUtc.toString(QStringLiteral("HH:mm"))).arg(spots.size())
+                .arg(double(QDateTime::currentMSecsSinceEpoch() - m_startedMs) / 1000.0, 0, 'f', 1)
+                .arg(dts.empty() ? QString() : QStringLiteral(", middle DT %1 s").arg(dts[dts.size() / 2], 0, 'f', 1)));
+        }
         if (!m_keepWav)
             QFile::remove(m_wavPath);   // 2.7 MB/slot; don't accumulate on disk
         emit finished(spots);
         deleteLater();
     });
 
+    m_startedMs = QDateTime::currentMSecsSinceEpoch();
+    DebugLog::write(QStringLiteral("decode"), QStringLiteral("wsprd %1").arg(args.join(QLatin1Char(' '))));
     m_proc->start(m_wsprdExe, args);
 }
 

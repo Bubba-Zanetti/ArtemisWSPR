@@ -1,4 +1,5 @@
 #include "WsprRxEngine.h"
+#include "DebugLog.h"
 #include "WsprBands.h"
 #include "WsprnetUploader.h"
 #include "WsprTxEngine.h"
@@ -70,6 +71,26 @@ WsprRxEngine::~WsprRxEngine()
 }
 
 double WsprRxEngine::currentDialHz() const { return wsprDialForBand(m_band); }
+
+// A radio whose clock runs slow (ppm below 0) has to be told a higher frequency.
+double WsprRxEngine::radioDialHz() const { return currentDialHz() * (1.0 - m_cfg.freqCorrectionPpm * 1e-6); }
+
+void WsprRxEngine::setFrequencyCorrection(double ppm)
+{
+    if (ppm == m_cfg.freqCorrectionPpm) return;
+    disarmTx(QStringLiteral("frequency correction changed"));      // Settings is locked while it is on anyway
+    m_cfg.freqCorrectionPpm = ppm;
+    const double shift = radioDialHz() - currentDialHz();
+    emit logLine(QStringLiteral("Frequency correction %1 ppm: the radio is now tuned %2 Hz %3 on %4, for receive and transmit.")
+        .arg(ppm, 0, 'f', 3).arg(std::abs(shift), 0, 'f', 1)
+        .arg(shift < 0 ? QStringLiteral("lower") : QStringLiteral("higher"), m_band));
+    if (!m_connected || !m_backend) return;
+    tuneRadio();
+    resetSpectrum();
+    m_slot.reset();
+    m_currentSlotIndex = -1;
+    m_slotPartial = true;
+}
 
 QString WsprRxEngine::band() const { return m_band; }
 
@@ -183,7 +204,12 @@ void WsprRxEngine::tuneToBand(const QString& bandName)
 void WsprRxEngine::tuneRadio()
 {
     m_radioHz = 0;
-    m_backend->setSliceFrequency(0, currentDialHz() * (1.0 - m_cfg.freqCorrectionPpm * 1e-6));
+    m_backend->setSliceFrequency(0, radioDialHz());
+    if (DebugLog::on())
+        DebugLog::write(QStringLiteral("tune"), QStringLiteral(
+            "%1: dial %2 Hz, correction %3 ppm = %4 Hz, radio told %5 Hz, radio confirmed %6 Hz")
+            .arg(m_band).arg(currentDialHz(), 0, 'f', 1).arg(m_cfg.freqCorrectionPpm, 0, 'f', 3)
+            .arg(radioDialHz() - currentDialHz(), 0, 'f', 1).arg(radioDialHz(), 0, 'f', 1).arg(m_radioHz, 0, 'f', 1));
     if (!radioOnFrequency())
         emit logLine(QStringLiteral("The radio has not confirmed %1 yet; it will not transmit until it does.")
                          .arg(m_band));
@@ -191,7 +217,7 @@ void WsprRxEngine::tuneRadio()
 
 bool WsprRxEngine::radioOnFrequency() const
 {
-    return std::abs(m_radioHz - currentDialHz() * (1.0 - m_cfg.freqCorrectionPpm * 1e-6)) < 2.0;
+    return std::abs(m_radioHz - radioDialHz()) < 2.0;
 }
 
 void WsprRxEngine::hopIfDue(qint64 slotIndex)
@@ -358,7 +384,8 @@ void WsprRxEngine::armTx(double watts, int fractionPercent, double txHz, const Q
     m_txWatts = watts;
     applyPowerSetting();
     m_cfg.txReportDbm = dbm;
-    if (txHz <= 0) txHz = 1420.0 + QRandomGenerator::global()->bounded(161);
+    const bool picked = txHz <= 0;
+    if (picked) txHz = 1420.0 + QRandomGenerator::global()->bounded(161);
     if (txHz < 1403.0 || txHz > 1597.0)                      // the whole signal stays in the window
         return refuse(QStringLiteral("the transmit frequency must be 1403 to 1597 Hz"));
     m_txToneHz = txHz - kTxCentreOffsetHz;
@@ -374,8 +401,9 @@ void WsprRxEngine::armTx(double watts, int fractionPercent, double txHz, const Q
     m_txFraction = std::clamp(fractionPercent, 0, 50);
     m_txArmed = true;
     m_txNext = false;
-    emit logLine(QStringLiteral("Transmit ENABLED: \"%1\", %2 W, %3 Hz above the dial on %4, %5")
+    emit logLine(QStringLiteral("Transmit ENABLED: \"%1\", %2 W, %3 Hz above the dial%4 on %5, %6")
         .arg(messages.join(QStringLiteral("\" then \""))).arg(watts).arg(txHz, 0, 'f', 0)
+        .arg(picked ? QStringLiteral(" (picked at random)") : QString())
         .arg(bands.join(QStringLiteral(", ")),
              m_txFraction ? QStringLiteral("automatic in about %1% of slots").arg(m_txFraction)
                           : QStringLiteral("only when you press TX next cycle")));
@@ -469,7 +497,18 @@ bool WsprRxEngine::startSession(std::vector<float> mono, double sampleRateHz, do
     m_txClock.start();                     // monotonic: a clock correction can't disturb it
     WsprTxSession::Port port;
     port.clock = [this] { return m_txClockBase + double(m_txClock.nsecsElapsed()) * 1e-9; };
-    port.key = [radio](bool on) { radio->setKeying(on); };
+    port.key = [radio](bool on) {
+        DebugLog::write(QStringLiteral("tx"), QStringLiteral("%1 at %2 s into the slot")
+            .arg(on ? QStringLiteral("key down") : QStringLiteral("key up"))
+            .arg(double(QDateTime::currentMSecsSinceEpoch() % 120000) / 1000.0, 0, 'f', 3));
+        radio->setKeying(on);
+    };
+    if (DebugLog::on())
+        DebugLog::write(QStringLiteral("tx"), QStringLiteral(
+            "%1: dial %2 Hz + %3 Hz audio = %4 Hz on the air; radio told %5 Hz; %6 W asked, power setting %7 %, audio level %8")
+            .arg(m_band).arg(currentDialHz(), 0, 'f', 1).arg(m_txToneHz + kTxCentreOffsetHz, 0, 'f', 1)
+            .arg(currentDialHz() + m_txToneHz + kTxCentreOffsetHz, 0, 'f', 1).arg(radioDialHz(), 0, 'f', 1)
+            .arg(m_txWatts).arg(m_cfg.txPowerPercent).arg(m_cfg.txAmplitude, 0, 'f', 3));
     // On the HL2 the level of the audio sets the power, so tell the backend not to
     // raise it (its "client leveled" flag).
     const bool hl2 = wsprIsHl2(m_cfg.radio);
@@ -633,6 +672,14 @@ void WsprRxEngine::onTxTick()
 
 void WsprRxEngine::onMeter(const QString& meterId, double value)
 {
+    if (DebugLog::on()) {                  // once a second while transmitting, otherwise once a minute
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        qint64& last = m_meterLogged[meterId];
+        if (now - last >= (m_tx ? 1000 : 60000)) {
+            last = now;
+            DebugLog::write(QStringLiteral("meter"), QStringLiteral("%1 = %2").arg(meterId).arg(value));
+        }
+    }
     if (meterId == QLatin1String("RAD:PATEMP")) { m_paTempC = value; return; }
     if (!m_tx && !m_txStarting) return;
     const double t = m_txClock.elapsed() / 1000.0;
@@ -665,9 +712,14 @@ void WsprRxEngine::resetSpectrum()
 
 void WsprRxEngine::flushSlot(qint64 slotIndex)
 {
+    const std::size_t got = m_slot.bufferedOut();
     std::vector<float> samples = m_slot.takeSlot();
     const QDateTime slotUtc =
         QDateTime::fromSecsSinceEpoch(slotIndex * 120, Qt::UTC);
+    if (DebugLog::on())
+        DebugLog::write(QStringLiteral("slot"), QStringLiteral("%1 UTC on %2: %3 s of audio, closed %4 s after it ended")
+            .arg(slotUtc.toString(QStringLiteral("HH:mm")), m_band).arg(double(got) / 12000.0, 0, 'f', 2)
+            .arg(double(slotUtc.msecsTo(QDateTime::currentDateTimeUtc())) / 1000.0 - 120.0, 0, 'f', 2));
 
     auto* job = new WsprDecodeJob(m_cfg.wsprdExe, m_cfg.workDir, this);
     job->setKeepWav(m_cfg.keepSlotWav);

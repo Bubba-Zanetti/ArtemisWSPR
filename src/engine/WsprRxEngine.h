@@ -1,4 +1,5 @@
 #pragma once
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QDateTime>
@@ -44,6 +45,7 @@ public:
     void setBand(const QString& band);        // stay on this band (turns hopping off)
     void setHopping(const QStringList& bands); // a new band each slot; empty = stay put
     void setDeepDecode(bool on) { m_cfg.deepDecode = on; }   // from the next decode
+    void setFrequencyCorrection(double ppm);  // at once; the slot in progress is not decoded
     void setPassband(int lowHz, int highHz);  // at once, and kept for the next connection
     void setUploadEnabled(bool on);           // toggle wsprnet upload
     void setStation(const QString& call, const QString& grid);
@@ -114,6 +116,7 @@ private:
     void flushSlot(qint64 slotIndex);
     static qint64 slotIndexFor(const QDateTime& utc);   // floor(epochSec/120)
     double currentDialHz() const;
+    double radioDialHz() const;            // what the radio is told, to land on the dial frequency
 
     // --- live spectrum (waterfall) ---
     void initSpectrum();
@@ -153,6 +156,7 @@ private:
     QString m_txFault;                     // set if the radio complains while transmitting
     double  m_audioOwedSince = -1;         // when we sent audio the radio has not yet taken
     double  m_swr = 0, m_swrMax = 0, m_swrHighSince = -1;   // HL2 only
+    QHash<QString, qint64> m_meterLogged;  // debug log: when each was last written
     double  m_paTempC = 0;                 // HL2 only
     double  m_fwdSum = 0, m_fwdMax = 0, m_fwdHighSince = -1;
     int     m_fwdCount = 0;

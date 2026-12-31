@@ -50,6 +50,7 @@ private:
     QDateTime m_slotUtc;
     QProcess* m_proc = nullptr;
     bool      m_keepWav = false;
+    qint64    m_startedMs = 0;
 };
 
 } // namespace artemiswspr
