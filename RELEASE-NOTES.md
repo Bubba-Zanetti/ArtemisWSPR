@@ -47,7 +47,7 @@ under **About**.
   correction change, and how well the call signs line up with their traces.
 - Hermes-Lite 2 has had limited testing on a real radio, with good results on receive and transmit. Its power
   calibration has been tested only with a simulated radio.
-- Tested only on Windows 11.
+- Tested mostly on Windows 11, with limited testing on Windows 10.
 
 ## 0.7 (2026-12-31)
 

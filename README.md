@@ -16,7 +16,7 @@ It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT 
 ## Download
 
 Get `ArtemisWSPR-0.8-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
-It is for 64-bit Windows 10 or 11, and has been tested only on Windows 11. Unzip the whole folder and run
+It is for 64-bit Windows 10 or 11, and has been used on both. Unzip the whole folder and run
 `artemis-wspr-gui.exe`; there is nothing to install.
 
 Windows may warn that the program is from an unknown publisher, because it isn't code-signed. Choose
