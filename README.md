@@ -13,6 +13,8 @@ It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT 
 | Transmit | Works on the air, heard over 14,000 km away at about 1 W | Works on the air, in limited testing |
 | Power calibration | Tested only with simulated readings | Tested only with a simulated radio |
 
+[Supported radios](docs/SUPPORTED-RADIOS.md) lists these two and the radios that could be added.
+
 ## Download
 
 Get `ArtemisWSPR-0.8-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
