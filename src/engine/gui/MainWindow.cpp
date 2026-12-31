@@ -81,6 +81,7 @@ void MainWindow::updateFrequencyTitle() {
     auto mhz = [](double hz) { return QString::number(hz / 1e6, 'f', 4); };
     m_wfBox->setTitle(tr("WSPR window — %1 — dial %2 MHz USB — signals %3 to %4 MHz")
         .arg(m_band->currentText(), mhz(dial), mhz(dial + 1400.0), mhz(dial + 1600.0)));
+    m_waterfall->setDial(dial);
 }
 
 MainWindow::~MainWindow() { stopEngine(); }
@@ -233,6 +234,10 @@ void MainWindow::buildUi() {
     auto* wfLay = new QVBoxLayout(wfBox);
     m_waterfall = new WaterfallWidget(wfBox);
     wfLay->addWidget(m_waterfall);
+    auto* zoom = new QCheckBox(tr("Zoom to the WSPR window"), wfBox);
+    zoom->setToolTip(tr("Shows only 1400 to 1600 Hz, where the stations are. Turn off to drag the passband edges."));
+    connect(zoom, &QCheckBox::toggled, m_waterfall, &WaterfallWidget::setZoomed);
+    wfLay->addWidget(zoom, 0, Qt::AlignRight);
     root->addWidget(wfBox, 1);
 
     // spots + log split
@@ -297,6 +302,12 @@ void MainWindow::buildUi() {
     connect(m_hop, &QCheckBox::toggled, this, &MainWindow::onHopToggled);
     connect(m_clearSpots, &QPushButton::clicked, this, [this] { m_spots->setRowCount(0); });
     connect(m_txFreq, &QSpinBox::valueChanged, this, [this] { updateTxControls(); });
+    connect(m_waterfall, &WaterfallWidget::passbandChanged, this, [this](int lowHz, int highHz) {
+        m_cfg.audioLowHz = lowHz;
+        m_cfg.audioHighHz = highHz;
+        applyPassband();
+        saveSettings();
+    });
     connect(m_waterfall, &WaterfallWidget::frequencyClicked, this, [this](double hz) {
         if (m_txState == WsprRxEngine::TxOff && hz >= 1400 && hz <= 1600)
             m_txFreq->setValue(std::clamp(int(hz + 0.5), 1403, 1597));
@@ -552,6 +563,7 @@ void MainWindow::loadSettings() {
     m_cfg.radioSerial = s.value(QStringLiteral("radio/serial")).toString();
     m_cfg.audioLowHz  = s.value(QStringLiteral("rx/lowHz"), 1300).toInt();
     m_cfg.audioHighHz = s.value(QStringLiteral("rx/highHz"), 1700).toInt();
+    applyPassband();
     m_cfg.agcMode     = s.value(QStringLiteral("rx/agc"), QStringLiteral("off")).toString();
     m_cfg.workDir     = s.value(QStringLiteral("log/workDir")).toString();
     m_cfg.keepSlotWav = s.value(QStringLiteral("log/keepWav"), false).toBool();
@@ -697,6 +709,14 @@ void MainWindow::onBandChanged() {
     }
 }
 
+void MainWindow::applyPassband() {
+    m_waterfall->setPassband(m_cfg.audioLowHz, m_cfg.audioHighHz);
+    if (m_engine)
+        QMetaObject::invokeMethod(m_engine, [e = m_engine, lo = m_cfg.audioLowHz, hi = m_cfg.audioHighHz] {
+            e->setPassband(lo, hi);
+        }, Qt::QueuedConnection);
+}
+
 void MainWindow::onHopToggled(bool on) {
     if (on && m_cfg.hopBands.isEmpty()) {
         onLogLine(tr("No bands chosen for hopping. Tick some in Settings."));
@@ -768,6 +788,7 @@ void MainWindow::onSettings() {
             QMetaObject::invokeMethod(m_engine, [e = m_engine, on = c.powerCalibrate, cal = c.powerCal] {
                 e->setPowerCalibration(on, cal);
             }, Qt::QueuedConnection);
+        applyPassband();
         m_hopTxBands = dlg.hopTxBands();
         const bool hopChanged = m_cfg.hopBands != c.hopBands;
         m_cfg.hopBands = c.hopBands;
@@ -826,6 +847,8 @@ void MainWindow::onSpots(const QList<WsprDecodeJob::Spot>& spots) {
         set(9, path ? QString::number(path->km, 'f', 0) : QString());
         set(10, path && path->km >= 1 ? tr("%1°").arg(path->azimuth, 0, 'f', 0) : QString());
         m_spots->scrollToBottom();
+        m_waterfall->addLabel(s.slotUtc, s.freqMHz * 1e6 - wsprDialForBand(s.band),
+                              m.type && !m.call.isEmpty() ? m.call : tr("<...>"));
 
         appendCsv(s);
 

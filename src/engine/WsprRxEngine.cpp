@@ -24,12 +24,12 @@ using AetherSDR::RadioConnectRequest;
 
 namespace {
 // 24 kHz slice audio. A 16384-point FFT gives 1.46 Hz bins (the WSPR tone
-// spacing), plenty for a waterfall of the 1300-1700 Hz window.
+// spacing), plenty for a waterfall. The width leaves room to drag the passband edges.
 constexpr std::size_t kFftSize = 16384;
 constexpr double      kSpecRateHz = 24000.0;
 constexpr int         kSpecIntervalMs = 400;
-constexpr double      kSpecLoHz = 1300.0;
-constexpr double      kSpecHiHz = 1700.0;
+constexpr double      kSpecLoHz = 1200.0;
+constexpr double      kSpecHiHz = 1800.0;
 
 constexpr double kHl2LeadSec = 0.15;       // its transmit queue holds only 250 ms
 constexpr double kMaxSwr = 3.0;            // stop a transmission above this (radios that report it)
@@ -237,6 +237,18 @@ void WsprRxEngine::configureSlice()
     m_slot.reset();
     m_currentSlotIndex = -1;
     m_slotPartial = true;
+}
+
+// Receive only: the transmit filter is separate.
+void WsprRxEngine::setPassband(int lowHz, int highHz)
+{
+    if (lowHz >= highHz || (lowHz == m_cfg.audioLowHz && highHz == m_cfg.audioHighHz)) return;
+    m_cfg.audioLowHz = lowHz;
+    m_cfg.audioHighHz = highHz;
+    if (m_backend && m_configured) m_backend->setSliceFilter(0, lowHz, highHz);
+    emit logLine(QStringLiteral("Passband %1 to %2 Hz.%3").arg(lowHz).arg(highHz)
+        .arg(lowHz > 1400 || highHz < 1600
+             ? QStringLiteral(" This cuts off part of the WSPR window, 1400 to 1600 Hz.") : QString()));
 }
 
 void WsprRxEngine::onDisconnected()

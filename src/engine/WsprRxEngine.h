@@ -44,6 +44,7 @@ public:
     void setBand(const QString& band);        // stay on this band (turns hopping off)
     void setHopping(const QStringList& bands); // a new band each slot; empty = stay put
     void setDeepDecode(bool on) { m_cfg.deepDecode = on; }   // from the next decode
+    void setPassband(int lowHz, int highHz);  // at once, and kept for the next connection
     void setUploadEnabled(bool on);           // toggle wsprnet upload
     void setStation(const QString& call, const QString& grid);
 

@@ -62,6 +62,7 @@ private slots:
 private:
     void buildUi();
     void updateFrequencyTitle();
+    void applyPassband();                    // m_cfg passband -> waterfall and engine
     void updateTxControls();
     void fillPowerList(double watts);        // the steps this radio offers
     QStringList txBands() const;             // where Enable TX would let it transmit

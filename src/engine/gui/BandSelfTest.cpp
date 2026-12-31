@@ -5,14 +5,103 @@
 // Usage: wspr-band-selftest <workdir>
 #include "FakeHl2.h"
 #include "MainWindow.h"
+#include "WaterfallWidget.h"
 #include "WsprBands.h"
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QDir>
+#include <QMouseEvent>
+#include <QTimeZone>
 #include <QComboBox>
 #include <QPushButton>
 #include <QSettings>
 #include <QStatusBar>
+
+namespace {
+void mouse(QWidget* w, QEvent::Type type, double x, double y)
+{
+    const QPointF at(x, y);
+    const bool up = type == QEvent::MouseButtonRelease;
+    QMouseEvent e(type, at, w->mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                  up ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(w, &e);
+}
+
+void drag(WaterfallWidget* w, double fromHz, double toHz)
+{
+    mouse(w, QEvent::MouseButtonPress, w->xForHz(fromHz), 10);
+    mouse(w, QEvent::MouseMove, w->xForHz(toHz), 10);
+    mouse(w, QEvent::MouseButtonRelease, w->xForHz(toHz), 10);
+}
+
+// Mean blue+red of the newest part of the picture between two frequencies.
+double brightness(WaterfallWidget* w, double loHz, double hiHz)
+{
+    const QImage img = w->grab().toImage();
+    double sum = 0;
+    int n = 0;
+    for (int y = WaterfallWidget::kScaleHeight + 1; y < WaterfallWidget::kScaleHeight + 3; ++y)
+        for (int x = int(w->xForHz(loHz)); x < int(w->xForHz(hiHz)); ++x, ++n) {
+            const QColor c = img.pixelColor(int(x * img.devicePixelRatio()), int(y * img.devicePixelRatio()));
+            sum += c.red() + c.blue();
+        }
+    return sum / std::max(1, n);
+}
+
+// Three cycles of made-up signals, with labels. No radio.
+void testWaterfall(const QString& work)
+{
+    WaterfallWidget w;
+    w.resize(900, 420);
+    w.setDial(14095600);
+    int lo = 0, hi = 0, changes = 0;
+    QObject::connect(&w, &WaterfallWidget::passbandChanged, [&](int l, int h) { lo = l; hi = h; ++changes; });
+    double clicked = 0;
+    QObject::connect(&w, &WaterfallWidget::frequencyClicked, [&](double hz) { clicked = hz; });
+
+    drag(&w, 1300, 1350);
+    check(lo == 1350 && hi == 1700, QStringLiteral("low edge drags"));
+    drag(&w, 1700, 1650);
+    check(lo == 1350 && hi == 1650 && changes == 2, QStringLiteral("high edge drags"));
+    drag(&w, 1500, 1550);
+    check(changes == 2, QStringLiteral("dragging the middle does nothing"));
+    drag(&w, 1650, 1300);
+    check(hi == lo + 100, QStringLiteral("edges cannot cross"));
+    mouse(&w, QEvent::MouseButtonDblClick, w.xForHz(1500), 10);
+    check(lo == 1300 && hi == 1700, QStringLiteral("double-click restores 1300 to 1700"));
+
+    const QDateTime start(QDate(2026, 1, 1), QTime(1, 50), QTimeZone::utc());
+    const double stations[] = {1420, 1447, 1455, 1530, 1588};
+    std::mt19937 rng{7};
+    std::exponential_distribution<double> noise(1.0);
+    for (int i = 0; i < 885; ++i) {
+        const qint64 ms = i * 400;
+        w.setClockForTest(start.toMSecsSinceEpoch() + ms);
+        QVector<float> row(410);
+        const double inSlot = double(ms % 120000) / 1000;
+        for (int k = 0; k < row.size(); ++k) {
+            const double hz = 1200 + k * 24000.0 / 16384;
+            double p = hz < 1300 || hz > 1700 ? 1e-3 * noise(rng) : noise(rng);
+            if (inSlot >= 1 && inSlot < 111.6)
+                for (double s : stations) if (std::abs(hz - s) < 3) p += 12 * noise(rng);
+            row[k] = float(10 * std::log10(p + 1e-9));
+        }
+        w.addRow(row, 1200, 24000.0 / 16384);
+    }
+    const char* calls[] = {"K1ABC", "VK0AAA", "ZL0BBB", "G0CCC", "<...>"};
+    for (int slot = 0; slot < 2; ++slot)
+        for (int k = 0; k < 5; ++k)
+            w.addLabel(start.addSecs(120 * slot), stations[k], QString::fromLatin1(calls[k]));
+    mouse(&w, QEvent::MouseButtonPress, w.xForHz(1450), 200);
+    check(std::abs(clicked - 1450) < 1, QStringLiteral("a click on the picture gives its frequency"));
+    check(w.grab().save(QDir(work).filePath(QStringLiteral("waterfall.png"))), QStringLiteral("draws"));
+    w.setZoomed(true);
+    mouse(&w, QEvent::MouseButtonPress, w.xForHz(1450), 200);
+    check(std::abs(clicked - 1450) < 1, QStringLiteral("and when zoomed"));
+    check(w.grab().save(QDir(work).filePath(QStringLiteral("waterfall-zoom.png"))), QStringLiteral("draws zoomed"));
+}
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -27,8 +116,12 @@ int main(int argc, char** argv)
     qRegisterMetaType<QList<artemiswspr::WsprDecodeJob::Spot>>("QList<artemiswspr::WsprDecodeJob::Spot>");
     qRegisterMetaType<QVector<float>>("QVector<float>");
 
+    testWaterfall(work);
+
     QThread radioThread;
     FakeHl2 radio;
+    radio.heardHz = 7040100;                           // noise, and a station on 40m
+    radio.heard.fill(0);
     radio.moveToThread(&radioThread);
     radioThread.start();
     QMetaObject::invokeMethod(&radio, [&] { radio.open(); }, Qt::BlockingQueuedConnection);
@@ -69,6 +162,20 @@ int main(int argc, char** argv)
         };
         connectBtn->click();
         agrees(QStringLiteral("40m"), false, 90000);
+        auto* wf = w.findChild<WaterfallWidget*>();
+        wf->resize(900, 400);
+        auto noiseAbove = [&] { return brightness(wf, 1640, 1690); };
+        double wide = 0;
+        check(waitFor([&] { return (wide = noiseAbove()) > 55; }, 60000), QStringLiteral("noise shows up to 1700 Hz"));
+        drag(wf, 1700, 1600);
+        const bool dark = waitFor([&] { return noiseAbove() < wide / 4; }, 15000);
+        check(dark, QStringLiteral("dragging the edge to 1600 Hz silences it (%1, was %2)")
+            .arg(noiseAbove(), 0, 'f', 0).arg(wide, 0, 'f', 0));
+        check(QSettings().value(QStringLiteral("rx/highHz")).toInt() == 1600, QStringLiteral("and is remembered"));
+        w.resize(1100, 850);
+        w.grab().save(QDir(work).filePath(QStringLiteral("window.png")));
+        mouse(wf, QEvent::MouseButtonDblClick, wf->xForHz(1500), 10);
+        check(waitFor([&] { return noiseAbove() > wide * 0.7; }, 10000), QStringLiteral("double-click brings it back"));
         hop->setChecked(true);
         agrees(QStringLiteral("40m"), true, 3000);
         agrees(QStringLiteral("15m"), true, 125000);   // moves at the next even minute

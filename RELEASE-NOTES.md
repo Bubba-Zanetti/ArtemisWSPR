@@ -3,6 +3,16 @@
 What changed in each version of ArtemisWSPR, newest first. The version you are running is in the title bar and
 under **About**.
 
+## 0.8 (in development)
+
+**New**
+
+- Receive passband shown in green on the waterfall's frequency scale. Drag either edge to change it, or double-click
+  to go back to 1300 to 1700 Hz. It turns amber if it cuts into the part where the stations are.
+- Decoded stations are named on the waterfall, over their traces.
+- The waterfall holds about 6 minutes instead of 2, with a line and UTC time at the start of each cycle.
+- "Zoom to the WSPR window" shows only the part where the stations are.
+
 ## 0.7 (2026-12-31)
 
 **Fixed**
