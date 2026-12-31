@@ -74,7 +74,7 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
                             : tr("The SunSDR2's address on your network, as shown in the radio's own settings."));
         m_find->setToolTip(tr("Looks on your network for a Hermes-Lite 2. It doesn't connect."));
         m_host->setPlaceholderText(hl2 ? tr("press Find radio, or type its address")
-                                       : QStringLiteral("192.168.16.200"));
+                                       : QStringLiteral("192.168.1.50"));
     };
     connect(m_radio, &QComboBox::currentIndexChanged, this, showFind);
     connect(m_find, &QPushButton::clicked, this, &SettingsDialog::findRadios);

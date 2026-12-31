@@ -3,7 +3,7 @@
 What changed in each version of ArtemisWSPR, newest first. The version you are running is in the title bar and
 under **About**.
 
-## 0.8 (in development)
+## 0.8 (2026-12-31)
 
 **New**
 
@@ -41,7 +41,16 @@ under **About**.
 - The log says when the transmit frequency was picked at random. It is picked each time you press Enable TX, unless you
   set one.
 
+**Known limits**
+
+- Most of what is new has been tested with a simulated radio, not yet on a real one. That includes the frequency
+  correction change, and how well the call signs line up with their traces.
+- Hermes-Lite 2 has been tested only with a simulated radio.
+- Tested only on Windows 11.
+
 ## 0.7 (2026-12-31)
+
+Not released separately. These changes are in 0.8.
 
 **Fixed**
 
