@@ -233,6 +233,7 @@ add_executable(artemis-wspr-gui WIN32
     ${CMAKE_CURRENT_SOURCE_DIR}/../../compat-stubs/pa_asio_stub.c)
 set_target_properties(artemis-wspr-gui PROPERTIES AUTOMOC ON)
 qt_add_resources(artemis-wspr-gui "about" PREFIX "/" BASE gui FILES gui/about.jpg)
+qt_add_resources(artemis-wspr-gui "guide" PREFIX "/" BASE "${ARTEMISWSPR_ROOT}/docs" FILES "${ARTEMISWSPR_ROOT}/docs/QUICKSTART.md")
 target_compile_features(artemis-wspr-gui PRIVATE cxx_std_20)
 target_compile_definitions(artemis-wspr-gui PRIVATE _USE_MATH_DEFINES)
 target_include_directories(artemis-wspr-gui PRIVATE
@@ -270,6 +271,7 @@ add_executable(wspr-band-selftest
     ${CMAKE_CURRENT_SOURCE_DIR}/../../compat-stubs/pa_asio_stub.c)
 set_target_properties(wspr-band-selftest PROPERTIES AUTOMOC ON)
 qt_add_resources(wspr-band-selftest "about_test" PREFIX "/" BASE gui FILES gui/about.jpg)
+qt_add_resources(wspr-band-selftest "guide_test" PREFIX "/" BASE "${ARTEMISWSPR_ROOT}/docs" FILES "${ARTEMISWSPR_ROOT}/docs/QUICKSTART.md")
 target_compile_features(wspr-band-selftest PRIVATE cxx_std_20)
 target_compile_definitions(wspr-band-selftest PRIVATE _USE_MATH_DEFINES)
 target_include_directories(wspr-band-selftest PRIVATE

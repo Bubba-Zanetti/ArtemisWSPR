@@ -1,4 +1,5 @@
 #include "SettingsDialog.h"
+#include "HelpText.h"
 #include "WsprBands.h"
 
 #include "core/backends/hl2/Hl2Discovery.h"
@@ -50,9 +51,13 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     m_port->setSpecialValueText(tr("default"));
     m_serial = new QLineEdit(cfg.radioSerial, gRadio);
     m_serial->setPlaceholderText(tr("optional — selects freq calibration"));
+    m_radio->setToolTip(tr("The radio you have. Changing it disconnects."));
+    m_port->setToolTip(tr("Leave at default unless your radio's network port has been changed."));
+    m_serial->setToolTip(tr("Usually left empty."));
     fRadio->addRow(tr("Model:"), m_radio);
     m_find = new QPushButton(tr("Find radio"), gRadio);
     m_found = new QComboBox(gRadio);
+    m_found->setToolTip(tr("The radios Find radio found. Choose one to fill in its address."));
     m_findStatus = new QLabel(gRadio);
     m_findStatus->setWordWrap(true);
     m_findStatus->setStyleSheet(QStringLiteral("color:#789;"));
@@ -65,6 +70,9 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
         const bool hl2 = wsprIsHl2(m_radio->currentData().toString());
         m_find->setVisible(hl2);
         if (!hl2) { m_found->hide(); m_findStatus->hide(); }
+        setHelp(m_host, hl2 ? tr("The Hermes-Lite 2's address on your network. Find radio fills it in.")
+                            : tr("The SunSDR2's address on your network, as shown in the radio's own settings."));
+        m_find->setToolTip(tr("Looks on your network for a Hermes-Lite 2. It doesn't connect."));
         m_host->setPlaceholderText(hl2 ? tr("press Find radio, or type its address")
                                        : QStringLiteral("192.168.16.200"));
     };
@@ -114,6 +122,10 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     for (const char* m : {"off", "slow", "med", "fast"}) m_agc->addItem(QString::fromLatin1(m));
     int ai = m_agc->findText(cfg.agcMode, Qt::MatchFixedString);
     m_agc->setCurrentIndex(ai < 0 ? 0 : ai);
+    const QString pass = tr("Which audio the decoder hears. Keep 1400 to 1600 Hz inside it. You can also drag the green bar above the waterfall.");
+    m_lowHz->setToolTip(pass);
+    m_highHz->setToolTip(pass);
+    m_agc->setToolTip(tr("Automatic gain. Leave it off: WSPR signals are better without it, and quiet audio is raised anyway."));
     fRx->addRow(tr("Passband low:"), m_lowHz);
     fRx->addRow(tr("Passband high:"), m_highHz);
     fRx->addRow(tr("AGC:"), m_agc);
@@ -139,7 +151,13 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
         rx->setChecked(cfg.hopBands.contains(b.name));
         tx->setChecked(may && rx->isChecked() && hopTx.contains(b.name));
         tx->setEnabled(may && rx->isChecked());
-        tx->setToolTip(tr("Licence needed: %1").arg(wsprTxLicences(b.name)));
+        rx->setToolTip(tr("Listen on %1 when its turn comes.").arg(b.name));
+        auto txHelp = [tx, name = b.name, licences = wsprTxLicences(b.name)](bool listening) {
+            setHelp(tx, listening ? tr("Allow transmitting on %1 while hopping. Licence needed: %2").arg(name, licences)
+                                  : tr("Tick Listen for %1 first. Licence needed: %2").arg(name, licences));
+        };
+        txHelp(rx->isChecked());
+        connect(rx, &QCheckBox::toggled, tx, txHelp);
         connect(rx, &QCheckBox::toggled, tx, [tx, may](bool on) {
             tx->setEnabled(on && may);
             if (!on) tx->setChecked(false);
@@ -199,6 +217,7 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     m_dxAlert->setChecked(companion.dxAlert);
     m_dxAlert->setToolTip(tr("Whether minimized or not. Each station once per band, until the program closes."));
     m_dxKm = new QSpinBox(gMini);
+    m_dxKm->setToolTip(tr("How far away a station must be, measured from your grid square."));
     m_dxKm->setRange(100, 20000);
     m_dxKm->setSingleStep(500);
     m_dxKm->setSuffix(tr(" km"));
@@ -220,6 +239,8 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     m_workDir->setPlaceholderText(tr("default: ./wspr-work next to the app"));
     m_keepWav = new QCheckBox(tr("Keep each slot WAV after decoding (debug audio)"), gLog);
     m_keepWav->setChecked(cfg.keepSlotWav);
+    m_workDir->setToolTip(tr("Where station lists, recordings and debug logs are kept."));
+    m_keepWav->setToolTip(tr("Saves the audio of every cycle received, about 80 MB an hour. They are never deleted for you."));
     fLog->addRow(tr("Work dir:"), m_workDir);
     fLog->addRow(QString(), m_keepWav);
     m_debugLog = new QCheckBox(tr("Keep a detailed debug log for a week"), gLog);
@@ -234,6 +255,7 @@ SettingsDialog::SettingsDialog(const WsprConfig& cfg, const QStringList& hopTx, 
     connect(bb, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
     outer->addWidget(bb);
+    finishHelp(this);
 }
 
 // Ask the network which Hermes-Lite 2 radios are on it. Only listens for answers;

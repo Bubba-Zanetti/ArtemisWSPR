@@ -5,6 +5,7 @@
 #include "WsprConfig.h"
 #include "WsprDecodeJob.h"
 #include "Companion.h"
+#include "ClockHealth.h"
 
 class QComboBox;
 class QLineEdit;
@@ -69,6 +70,7 @@ private:
     void reportBug();
     void applyPassband();                    // m_cfg passband -> waterfall and engine
     void updateTxControls();
+    void updateHelp();                       // hover help, for what can be done just now
     QString txFrequency() const;             // middle of our signal, "7.040131 MHz"
     void fillPowerList(double watts);        // the steps this radio offers
     QStringList txBands() const;             // where Enable TX would let it transmit
@@ -99,6 +101,7 @@ private:
     QPushButton* m_connect = nullptr;
     QLabel*      m_connDot = nullptr;
     QLabel*      m_dspLabel = nullptr;
+    QGroupBox*   m_healthBox = nullptr;
     QLabel*      m_clockLabel = nullptr;   // DT health
 
     // centre
@@ -144,8 +147,7 @@ private:
 
     QStringList m_hopTxBands;
     WsprConfig m_cfg;     // persisted config (radio/receive/decode/logging)
-    double     m_lastDt = 0;
-    bool       m_haveDt = false;
+    ClockHealth m_clock;
 };
 
 } // namespace artemiswspr

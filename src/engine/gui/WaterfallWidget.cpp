@@ -1,4 +1,5 @@
 #include "WaterfallWidget.h"
+#include "HelpText.h"
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolTip>
@@ -148,6 +149,35 @@ WaterfallWidget::Edge WaterfallWidget::edgeAt(const QPointF& pos) const {
     return lo <= hi ? LowEdge : HighEdge;
 }
 
+// What is under the mouse: the passband, a decoded station, or a frequency.
+QString WaterfallWidget::helpAt(const QPointF& pos) const {
+    if (pos.y() < kScaleHeight) {
+        const QString now = tr("Receive passband, %1 to %2 Hz.").arg(m_lowHz).arg(m_highHz);
+        if (m_zoomed) return now + tr(" Turn off zoom to change it.");
+        return (m_lowHz > 1400 || m_highHz < 1600
+                    ? now + tr(" It is amber because it cuts into 1400 to 1600 Hz, where the stations are.") : now)
+            + tr(" Drag either edge to change it; double-click for %1 to %2 Hz. It doesn't affect transmit.")
+                  .arg(kDefaultLowHz).arg(kDefaultHighHz);
+    }
+    if (!m_haveData) return tr("The waterfall starts when the radio is connected. Newest at the top.");
+    const double hz = hzForX(pos.x());
+    QString where = tr("%1 Hz above the dial").arg(hz, 0, 'f', 0);
+    if (m_dialHz > 0) where += tr(", %1 MHz").arg((m_dialHz + hz) / 1e6, 0, 'f', 6);
+    const int row = int((pos.y() - kScaleHeight) / std::max(1, height() - kScaleHeight) * kMaxRows);
+    if (row >= 0 && row < m_rowMs.size()) {
+        const qint64 cycle = m_rowMs[row] / kCycleMs * kCycleMs;
+        const Label* best = nullptr;
+        for (const Label& l : m_labels)
+            if (l.slotMs == cycle && std::abs(l.hz - hz) < 5 && (!best || std::abs(l.hz - hz) < std::abs(best->hz - hz)))
+                best = &l;
+        if (best)
+            return tr("%1, in the %2 UTC cycle\n%3").arg(best->call,
+                QDateTime::fromMSecsSinceEpoch(cycle, Qt::UTC).toString(QStringLiteral("HH:mm")), where);
+    }
+    if (m_pickable && hz >= 1403 && hz <= 1597) where += tr("\nClick to transmit here.");
+    return where;
+}
+
 void WaterfallWidget::mousePressEvent(QMouseEvent* e) {
     if (e->button() != Qt::LeftButton || width() < 1) return;
     if (e->position().y() < kScaleHeight) {
@@ -163,9 +193,7 @@ void WaterfallWidget::mouseMoveEvent(QMouseEvent* e) {
     if (m_drag == NoEdge) {
         const bool edge = edgeAt(e->position()) != NoEdge;
         setCursor(edge ? Qt::SizeHorCursor : Qt::ArrowCursor);
-        setToolTip(e->position().y() < kScaleHeight && !m_zoomed
-            ? tr("Receive passband. Drag either edge to change it; double-click for %1 to %2 Hz.")
-                  .arg(kDefaultLowHz).arg(kDefaultHighHz) : QString());
+        setHelp(this, helpAt(e->position()));
         return;
     }
     const int hz = int(std::lround(hzForX(e->position().x()) / 10.0)) * 10;

@@ -51,7 +51,7 @@ radio stops taking audio, or reports more than twice the set power + 3 W for a s
 
 ## First key, at the bench
 
-(For the HL2, see `QUICKSTART.txt`.)
+(For the HL2, see [the quick start](QUICKSTART.md).)
 
 1. Move the A2 cable to a dummy load, ideally through a wattmeter.
 2. Connect, 1 W, Auto TX off, Enable TX, TX next cycle.

@@ -28,7 +28,8 @@ foreach ($d in 'generic', 'iconengines', 'imageformats', 'multimedia', 'networki
 # FFmpeg plays media files, which this app never does
 Remove-Item (Join-Path $out 'multimedia\ffmpegmediaplugin.dll'), (Join-Path $out 'av*-*.dll'), (Join-Path $out 'sw*-*.dll')
 Copy-Item (Join-Path $redist.FullName '*.dll') $out
-Copy-Item (Join-Path $root 'docs\QUICKSTART.txt'), (Join-Path $root 'docs\SOURCE.txt'), (Join-Path $root 'ATTRIBUTION.md') $out
+Copy-Item (Join-Path $root 'docs\QUICKSTART.md') (Join-Path $out 'QUICKSTART.txt')
+Copy-Item (Join-Path $root 'docs\SOURCE.txt'), (Join-Path $root 'ATTRIBUTION.md') $out
 Copy-Item $notes (Join-Path $out 'RELEASE-NOTES.txt')
 Copy-Item (Join-Path $artemis 'LICENSE') (Join-Path $out 'LICENSE.txt')
 Copy-Item (Join-Path $artemis 'THIRD_PARTY_LICENSES') (Join-Path $out 'THIRD_PARTY_LICENSES')

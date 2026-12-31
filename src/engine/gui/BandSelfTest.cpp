@@ -16,13 +16,17 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QAbstractSpinBox>
 #include <QMenu>
 #include <QSystemTrayIcon>
 #include <QUrlQuery>
 #include <QDir>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QTextBrowser>
 #include <QTimeZone>
+#include <QWindow>
 #include <QComboBox>
 #include <QPushButton>
 #include <QSettings>
@@ -36,6 +40,47 @@ void mouse(QWidget* w, QEvent::Type type, double x, double y)
     QMouseEvent e(type, at, w->mapToGlobal(at), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                   up ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
     QCoreApplication::sendEvent(w, &e);
+}
+
+// Everything that can be clicked or typed in explains itself.
+void checkAllHelp(QWidget* window, const QString& name)
+{
+    int without = 0;
+    for (auto* c : window->findChildren<QWidget*>()) {
+        auto* button = qobject_cast<QAbstractButton*>(c);
+        if (!button && !qobject_cast<QComboBox*>(c) && !qobject_cast<QAbstractSpinBox*>(c)) continue;
+        if (!c->toolTip().isEmpty() || c->objectName().startsWith(QLatin1String("qt_"))
+            || c->inherits("QTableCornerButton") || qobject_cast<QDialogButtonBox*>(c->parentWidget())) continue;
+        ++without;
+        std::fprintf(stderr, "      no help: %s \"%s\"\n", c->metaObject()->className(), button ? qPrintable(button->text()) : "");
+    }
+    check(without == 0, QStringLiteral("everything in %1 has help").arg(name));
+}
+
+// A greyed-out button must still be asked for its help, which is where it matters most.
+void testGreyHelp()
+{
+    struct Asked : QObject {
+        bool yes = false;
+        bool eventFilter(QObject*, QEvent* e) override { return e->type() == QEvent::ToolTip && (yes = true); }
+    } asked;
+    QWidget window;
+    window.setAttribute(Qt::WA_DontShowOnScreen);
+    window.setAttribute(Qt::WA_AlwaysShowToolTips);     // it isn't the active window here
+    window.resize(200, 100);
+    QPushButton button(QStringLiteral("test"), &window);
+    button.setGeometry(20, 20, 100, 30);
+    button.installEventFilter(&asked);
+    window.show();
+    const QPointF at(70, 35);                          // over the button
+    for (bool enabled : {true, false}) {
+        asked.yes = false;
+        button.setEnabled(enabled);
+        QMouseEvent move(QEvent::MouseMove, at, window.mapToGlobal(at), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(window.windowHandle(), &move);    // the way a real mouse move arrives
+        check(waitFor([&] { return asked.yes; }, 3000),
+              enabled ? QStringLiteral("buttons show their help") : QStringLiteral("so do grey ones"));
+    }
 }
 
 void drag(WaterfallWidget* w, double fromHz, double toHz)
@@ -106,6 +151,9 @@ void testWaterfall(const QString& work)
     mouse(&w, QEvent::MouseButtonPress, w.xForHz(1450), 200);
     check(std::abs(clicked - 1450) < 1, QStringLiteral("a click on the picture gives its frequency"));
     check(w.grab().save(QDir(work).filePath(QStringLiteral("waterfall.png"))), QStringLiteral("draws"));
+    check(w.helpAt({w.xForHz(1420), 200}).startsWith(QStringLiteral("K1ABC, in the 01:52 UTC cycle")),
+          QStringLiteral("help names the station under the mouse: %1").arg(w.helpAt({w.xForHz(1420), 200}).replace(QLatin1Char('\n'), QLatin1Char('|'))));
+    check(w.helpAt({w.xForHz(1500), 200}).contains(QStringLiteral("Click to transmit here")), QStringLiteral("or offers the frequency"));
     w.setZoomed(true);
     mouse(&w, QEvent::MouseButtonPress, w.xForHz(1450), 200);
     check(std::abs(clicked - 1450) < 1, QStringLiteral("and when zoomed"));
@@ -142,6 +190,19 @@ void testReport(const QString& work)
     check(featureRequestUrl(QStringLiteral("0.8")).isValid(), QStringLiteral("feature form address"));
     AboutDialog about([] { return QString(); }, [] {});
     about.grab().save(QDir(work).filePath(QStringLiteral("about.png")));
+}
+
+void testClock()
+{
+    const QDateTime t(QDate(2026, 1, 1), QTime(1, 50), QTimeZone::utc());
+    ClockHealth c;
+    check(c.verdict() == ClockHealth::Unknown, QStringLiteral("clock: nothing to go on"));
+    c.add(t, 5.1);
+    check(c.verdict() == ClockHealth::TooFew, QStringLiteral("clock: one odd station is not blamed on us"));
+    for (double dt : {0.1, 0.2, 0.0, 0.3}) c.add(t, dt);
+    check(c.verdict() == ClockHealth::Good && std::fabs(c.middle() - 0.2) < 1e-9, QStringLiteral("clock: nor among others"));
+    for (double dt : {2.4, 2.6, 2.5}) c.add(t.addSecs(1200), dt);
+    check(c.stations() == 3 && c.verdict() == ClockHealth::Bad, QStringLiteral("clock: all late means ours is wrong"));
 }
 
 // Tray, tooltip, pop-up and mini window, without putting anything on the screen.
@@ -191,7 +252,9 @@ void testCompanion(const QString& work)
     icons.save(QDir(work).filePath(QStringLiteral("icons.png")));
     WsprConfig cfg;
     cfg.freqCorrectionPpm = -1.65;
-    SettingsDialog(cfg, {}, CompanionPrefs{}, false).grab().save(QDir(work).filePath(QStringLiteral("settings.png")));
+    SettingsDialog settings(cfg, {}, CompanionPrefs{}, false);
+    checkAllHelp(&settings, QStringLiteral("Settings"));
+    settings.grab().save(QDir(work).filePath(QStringLiteral("settings.png")));
 }
 
 // Run by hand with "ui": the real window minimized for a few seconds. Not connected to anything.
@@ -240,6 +303,15 @@ int main(int argc, char** argv)
     if (argc > 2 && qstrcmp(argv[2], "ui") == 0) return testOnScreen();
     testReport(work);
     testCompanion(work);
+    testClock();
+    testGreyHelp();
+    showQuickStart(nullptr);
+    for (QWidget* top : QApplication::topLevelWidgets())
+        if (top->objectName() == QLatin1String("quickStart")) {
+            check(top->findChild<QTextBrowser*>()->toPlainText().contains(QStringLiteral("Before you start")), QStringLiteral("quick start guide"));
+            top->grab().save(QDir(work).filePath(QStringLiteral("guide.png")));
+            delete top;
+        }
     testWaterfall(work);
 
     QThread radioThread;
@@ -301,6 +373,9 @@ int main(int argc, char** argv)
         check(reportThis && reportThis->isHidden(), QStringLiteral("no Report this button without an error"));
         QMetaObject::invokeMethod(&w, "onLogLine", Q_ARG(QString, QStringLiteral("Connection error: test")));
         check(reportThis && !reportThis->isHidden(), QStringLiteral("and one after an error"));
+        auto* enableTx = buttonNamed("Enable TX");
+        check(enableTx->toolTip().contains(QStringLiteral("Connect to the radio first")), QStringLiteral("help says why Enable TX is grey"));
+        checkAllHelp(&w, QStringLiteral("the main window"));
         auto* cycle = w.findChild<CycleIndicator*>();
         check(cycle && !cycle->isConnected(), QStringLiteral("the cycle clock is grey before connecting"));
         w.resize(960, 720);
@@ -308,6 +383,7 @@ int main(int argc, char** argv)
         connectBtn->click();
         agrees(QStringLiteral("40m"), false, 90000);
         check(cycle->isConnected(), QStringLiteral("and normal once connected"));
+        check(enableTx->toolTip().contains(QStringLiteral("after you confirm")), QStringLiteral("and changes once connected"));
         auto* companion = w.findChild<Companion*>();
         check(companion->tray()->toolTip().contains(QStringLiteral("Receiving")), QStringLiteral("the tray says Receiving"));
         QAction* hopItem = nullptr;

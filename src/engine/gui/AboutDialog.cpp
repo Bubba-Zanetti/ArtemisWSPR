@@ -10,6 +10,10 @@
 #include <QLabel>
 #include <QPixmap>
 #include <QPushButton>
+#include <QFile>
+#include <QTextBlock>
+#include <QTextBrowser>
+#include <QTextTable>
 #include <QVBoxLayout>
 
 namespace artemiswspr {
@@ -83,7 +87,14 @@ AboutDialog::AboutDialog(std::function<QString()> diagnostics, std::function<voi
         note->setText(tr("Diagnostics copied. Check them before you post."));
     });
     auto* reports = new QHBoxLayout;
-    for (QPushButton* b : {bug, idea, copy}) {
+    auto* guide = new QPushButton(tr("Quick start"), this);
+    guide->setToolTip(tr("How to connect, receive and transmit. F1 opens it too."));
+    connect(guide, &QPushButton::clicked, this, [this] {
+        QWidget* window = parentWidget();
+        accept();                       // this box would block the guide
+        showQuickStart(window);
+    });
+    for (QPushButton* b : {guide, bug, idea, copy}) {
         b->setAutoDefault(false);
         reports->addWidget(b);
     }
@@ -102,6 +113,43 @@ AboutDialog::AboutDialog(std::function<QString()> diagnostics, std::function<voi
     grid->addLayout(right, 0, 1);
     grid->addWidget(close, 1, 1, Qt::AlignRight);
     setFixedSize(752, 400);
+}
+
+void showQuickStart(QWidget* parent) {
+    if (auto* open = parent ? parent->findChild<QDialog*>(QStringLiteral("quickStart")) : nullptr) {
+        open->show();
+        open->raise();
+        open->activateWindow();
+        return;
+    }
+    auto* d = new QDialog(parent);
+    d->setObjectName(QStringLiteral("quickStart"));
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setWindowTitle(QObject::tr("ArtemisWSPR quick start"));
+    d->setWindowFlag(Qt::WindowContextHelpButtonHint, false);
+    auto* page = new QTextBrowser(d);
+    page->setOpenExternalLinks(true);
+    page->document()->setDocumentMargin(16);
+    QFont f = page->font();
+    f.setPixelSize(14);
+    page->setFont(f);
+    QFile text(QStringLiteral(":/QUICKSTART.md"));
+    if (text.open(QIODevice::ReadOnly)) page->setMarkdown(QString::fromUtf8(text.readAll()));
+    // Markdown comes out with no space between paragraphs.
+    for (QTextBlock b = page->document()->begin(); b.isValid(); b = b.next()) {
+        QTextCursor at(b);
+        if (at.currentTable()) continue;
+        QTextBlockFormat space = b.blockFormat();
+        space.setTopMargin(space.headingLevel() == 2 ? 20 : b.textList() ? 4 : 10);
+        space.setBottomMargin(space.headingLevel() ? 4 : 0);
+        at.setBlockFormat(space);
+    }
+    page->moveCursor(QTextCursor::Start);
+    auto* lay = new QVBoxLayout(d);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->addWidget(page);
+    d->resize(720, 760);
+    d->show();
 }
 
 } // namespace artemiswspr

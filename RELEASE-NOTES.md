@@ -27,11 +27,17 @@ under **About**.
 - Optional detailed debug log, under **Settings > Logging**: tuning sums, settings changes, the level of each recording,
   slot timing, the PC clock and radio messages. One file a day, kept for a week on your computer. When it is on, Copy
   diagnostics includes its latest lines.
+- Help when you point at something. It follows what the program is doing: for example, it says why a grey button can't be
+  used, and on the waterfall it names the station or frequency under the mouse.
+- A new quick start guide for both radios. Press **F1**, or choose **About > Quick start**.
 
 **Changed**
 
 - **Frequency correction** applies as soon as you press OK, without reconnecting. Settings shows it in Hz too, so that a
   slipped decimal point is easy to see.
+- **DT** now uses the middle value of every station decoded in the last 10 minutes, instead of only the last one, so one
+  station with a wrong clock doesn't raise a false alarm. Under 1 second is "good" (was 2), and 2 or more is "check clock"
+  (was 4).
 - The log says when the transmit frequency was picked at random. It is picked each time you press Enable TX, unless you
   set one.
 

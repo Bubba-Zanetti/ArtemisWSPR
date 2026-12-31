@@ -12,4 +12,7 @@ public:
     AboutDialog(std::function<QString()> diagnostics, std::function<void()> reportBug, QWidget* parent = nullptr);
 };
 
+// The quick start guide, in a window that can stay open beside the program.
+void showQuickStart(QWidget* parent);
+
 } // namespace artemiswspr

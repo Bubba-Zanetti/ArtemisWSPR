@@ -2,6 +2,7 @@
 #include "AboutDialog.h"
 #include "BugReport.h"
 #include "DebugLog.h"
+#include "HelpText.h"
 #include "WaterfallWidget.h"
 #include "CycleIndicator.h"
 #include "SettingsDialog.h"
@@ -14,6 +15,7 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QProcess>
+#include <QShortcut>
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QSysInfo>
@@ -96,6 +98,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     updateFrequencyTitle();
     onLogLine(tr("ArtemisWSPR version %1").arg(QCoreApplication::applicationVersion()));
     applyDebugLog();
+    connect(new QShortcut(QKeySequence::HelpContents, this), &QShortcut::activated, this, [this] { showQuickStart(this); });
+    if (m_call->text().isEmpty() || m_cfg.radioHost.isEmpty()) onLogLine(tr("New here? Press F1 for the quick start guide."));
+    finishHelp(this);
 }
 
 void MainWindow::updateFrequencyTitle() {
@@ -129,12 +134,10 @@ void MainWindow::buildUi() {
     m_band = new QComboBox(this);
     for (const WsprBand& b : wsprBands()) m_band->addItem(b.name);
     m_band->setCurrentText(QStringLiteral("40m"));
-    m_band->setToolTip(tr("Frequencies are the USB dial settings. WSPR signals are 1.4 to 1.6 kHz higher."));
     m_band->setItemDelegate(new BandDelegate(m_band));
     m_band->view()->setMinimumWidth(m_band->view()->sizeHintForColumn(0) + 24);
     tb->addWidget(m_band);
     m_hop = new QCheckBox(tr("Hop"), this);
-    m_hop->setToolTip(tr("Change band every cycle. Choose the bands in Settings."));
     tb->addWidget(m_hop);
     tb->addSeparator();
 
@@ -142,13 +145,11 @@ void MainWindow::buildUi() {
     m_call = new QLineEdit(this);
     m_call->setMaximumWidth(110);
     m_call->setPlaceholderText(tr("your call"));
-    m_call->setToolTip(tr("Your own call sign. A prefix or suffix is fine, such as VK/W1ABC."));
     tb->addWidget(m_call);
     tb->addWidget(new QLabel(tr(" Grid: "), this));
     m_grid = new QLineEdit(this);
     m_grid->setMaximumWidth(85);
     m_grid->setPlaceholderText(tr("your grid"));
-    m_grid->setToolTip(tr("Your Maidenhead grid square, 4 or 6 characters."));
     tb->addWidget(m_grid);
     tb->addSeparator();
 
@@ -209,6 +210,7 @@ void MainWindow::buildUi() {
     healthLay->addWidget(m_dspLabel);
     healthLay->addStretch();
     headerRow->addWidget(healthBox);
+    m_healthBox = healthBox;
     root->addLayout(headerRow);
 
     // transmit row
@@ -217,8 +219,6 @@ void MainWindow::buildUi() {
     m_txNext = new QPushButton(tr("TX next cycle"), central);
     m_txNext->setCheckable(true);
     m_txTune = new QPushButton(tr("Tune"), central);
-    m_txTune->setToolTip(tr("Send a steady tone for %1 seconds at the power set here, to adjust an antenna tuner.")
-                             .arg(int(WsprRxEngine::kTuneSec)));
     m_txPower = new QComboBox(central);
     fillPowerList(1);
     m_txAuto = new QSpinBox(central);
@@ -226,12 +226,10 @@ void MainWindow::buildUi() {
     m_txAuto->setSingleStep(5);
     m_txAuto->setSuffix(tr(" % of cycles"));
     m_txAuto->setSpecialValueText(tr("off"));
-    m_txAuto->setToolTip(tr("How often to transmit by itself. Off = only when you press TX next cycle."));
     m_txFreq = new QSpinBox(central);
     m_txFreq->setRange(1402, 1597);
     m_txFreq->setSpecialValueText(tr("random"));
     m_txFreq->setSuffix(tr(" Hz"));
-    m_txFreq->setToolTip(tr("Where to transmit, above the dial frequency. Click the waterfall to choose a clear spot."));
     m_txStatus = new QLabel(central);
     m_txStatus->setWordWrap(true);         // long messages must not widen the window
     txRow->addWidget(m_txEnable);
@@ -268,6 +266,15 @@ void MainWindow::buildUi() {
     QStringList headers{tr("UTC"), tr("Band"), tr("Call"), tr("Grid"), tr("Power"), tr("SNR dB"),
                         tr("DT s"), tr("Freq MHz"), tr("Drift"), tr("km"), tr("Direction")};
     m_spots->setHorizontalHeaderLabels(headers);
+    const QStringList columns{
+        tr("When the cycle began, in UTC."), tr("The band you heard it on."), tr("The station's call sign. <not known yet> means it "
+        "sent a shortened call; its full call will appear once it has been heard."),
+        tr("The station's grid square."), tr("The power the station says it is using."),
+        tr("Signal strength against the noise in 2500 Hz. WSPR can be read down to about -30 dB."),
+        tr("How late or early its signal was. Similar numbers for every station mean your own clock is off."),
+        tr("The middle of its signal."), tr("How much its frequency moved, in Hz a minute."),
+        tr("Distance from your grid square."), tr("The direction to point an antenna, in degrees from true north.")};
+    for (int i = 0; i < columns.size(); ++i) m_spots->horizontalHeaderItem(i)->setToolTip(helpText(columns[i]));
     m_spots->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     m_spots->verticalHeader()->setVisible(false);
     m_spots->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -334,6 +341,9 @@ void MainWindow::buildUi() {
     connect(m_hop, &QCheckBox::toggled, this, &MainWindow::onHopToggled);
     connect(m_clearSpots, &QPushButton::clicked, this, [this] { m_spots->setRowCount(0); });
     connect(m_txFreq, &QSpinBox::valueChanged, this, [this] { updateTxControls(); });
+    connect(m_txAuto, &QSpinBox::valueChanged, this, &MainWindow::updateHelp);
+    connect(m_txPower, &QComboBox::currentIndexChanged, this, &MainWindow::updateHelp);
+    connect(m_upload, &QCheckBox::toggled, this, &MainWindow::updateHelp);
     connect(m_waterfall, &WaterfallWidget::passbandChanged, this, [this](int lowHz, int highHz) {
         m_cfg.audioLowHz = lowHz;
         m_cfg.audioHighHz = highHz;
@@ -385,6 +395,7 @@ void MainWindow::markStation() {
     const QString red = QStringLiteral("color:#ff6b6b;");
     m_call->setStyleSheet(wsprCallValid(m_call->text()) ? QString() : red);
     m_grid->setStyleSheet(wsprGridValid(m_grid->text()) ? QString() : red);
+    updateHelp();
 }
 
 // Reports sent from now on carry what is in the boxes, connected or not.
@@ -452,8 +463,74 @@ void MainWindow::updateTxControls() {
     m_txStatus->setStyleSheet(on ? QStringLiteral("color:#ffb800;font-weight:bold;") : QString());
     m_cycle->setTransmitting(onAir);
     m_cycle->setConnected(m_connected, m_engine != nullptr);
+    m_waterfall->setPickable(!on);
+    updateHelp();
     updateCompanion();
     m_waterfall->setTxMarker(on ? m_txTone : m_txFreq->value() > m_txFreq->minimum() ? m_txFreq->value() : 0, onAir);
+}
+
+// Says what each control does now, and why if it can't be used.
+void MainWindow::updateHelp() {
+    const bool on = m_txState != WsprRxEngine::TxOff;
+    const bool tuning = m_txState == WsprRxEngine::TxTuning;
+    const bool onAir = tuning || m_txState == WsprRxEngine::TxOnAir;
+    const QString band = m_band->currentText();
+    const bool here = txBands().contains(band);
+    const QString locked = on ? tr("\nLocked while transmit is enabled. Turn transmit off to change it.") : QString();
+
+    setHelp(m_connect, !m_engine ? tr("Connect to the radio chosen in Settings and start receiving.")
+        : m_connected ? tr("Stop receiving and let go of the radio, so that another program can use it.")
+                      : tr("Trying to reach the radio. Press to give up."));
+    setHelp(m_band, tr("The band to receive and transmit on. Frequencies are the USB dial settings; WSPR signals are 1.4 to 1.6 kHz higher.")
+        + (!locked.isEmpty() ? locked : m_hop->isChecked() ? tr("\nHop is choosing the band. Untick it to choose one yourself.") : QString()));
+    setHelp(m_hop, (m_cfg.hopBands.isEmpty()
+        ? tr("Changes band every cycle. First tick some bands in Settings, under Band hopping.")
+        : tr("Changes band every cycle, among %1. Change the list in Settings.").arg(m_cfg.hopBands.join(tr(", ")))) + locked);
+    setHelp(m_call, (wsprCallValid(m_call->text()) ? tr("Your own call sign, used in what you transmit and report.")
+        : tr("Type your own call sign. A prefix or suffix is fine, such as VK/W1ABC.")) + locked);
+    setHelp(m_grid, (wsprGridValid(m_grid->text()) ? tr("Your grid square. Distances are measured from here.")
+        : tr("Type your Maidenhead grid square, 4 or 6 characters, such as FN42.")) + locked);
+    setHelp(m_deep, tr("Searches harder for weak stations. Slower, and finds only a few more."));
+    setHelp(m_upload, m_upload->isChecked()
+        ? tr("On: what you hear is sent to wsprnet.org after each cycle, with your call and grid.")
+        : tr("Off: nothing is sent. Tick it to report what you hear to wsprnet.org, with your call and grid. It is off each time the program starts."));
+    setHelp(m_settingsBtn, tr("Radio, frequency correction, hopping bands, logging and more.") + locked);
+
+    setHelp(m_txEnable, onAir ? tr("Stops transmitting at once, and turns transmit off.")
+        : on ? tr("Turns transmit off. Nothing more will be sent.")
+        : !m_connected ? tr("Connect to the radio first.")
+        : txBands().isEmpty() ? (m_hop->isChecked() ? tr("No band is ticked for Transmit in Settings, under Band hopping.")
+                                                    : tr("%1 is receive-only in this program.").arg(band))
+        : tr("Allows transmitting, after you confirm. Set the power, frequency and Auto TX first: they are locked while it is on."));
+    setHelp(m_txNext, onAir ? tr("Already transmitting.")
+        : !on ? tr("Transmits once, from the next even minute. Press Enable TX first.")
+        : m_txState == WsprRxEngine::TxQueued ? tr("Will transmit in the next cycle. Press again to cancel.")
+        : tr("Transmits once, from the next even minute, for 111 seconds."));
+    const int secs = int(WsprRxEngine::kTuneSec);
+    setHelp(m_txTune, tuning ? tr("Stops the tone.")
+        : !on ? tr("Sends a steady tone for %1 seconds, to adjust an antenna tuner or check power. Press Enable TX first.").arg(secs)
+        : onAir ? tr("Wait until this transmission ends.")
+        : !here ? tr("%1 isn't one of the bands you enabled transmit for.").arg(band)
+        : tr("Sends a steady tone for %1 seconds at %2, to adjust an antenna tuner or check power.").arg(secs).arg(m_txPower->currentText()));
+    setHelp(m_txPower, tr("The power to use, which is also the power your message reports.") + locked);
+    setHelp(m_txFreq, (m_txFreq->value() == m_txFreq->minimum()
+        ? tr("Picked at random each time you press Enable TX, so that stations spread out. To choose a clear spot, type one or click the waterfall.")
+        : tr("The middle of your signal, above the dial. Go below %1 Hz for random.").arg(m_txFreq->minimum() + 1)) + locked);
+    setHelp(m_txAuto, (m_txAuto->value() == 0 ? tr("Off: transmits only when you press TX next cycle. About 20 % is usual.")
+        : tr("Transmits by itself in about %1 % of cycles, once you press Enable TX.").arg(m_txAuto->value())) + locked);
+    setHelp(m_cycle, !m_connected ? tr("WSPR runs in two-minute cycles that start on even minutes. This is running from the PC clock; the radio is not connected.")
+        : onAir ? tr("Transmitting. Nothing can be received until it ends.")
+        : tr("WSPR runs in two-minute cycles that start on even minutes. Stations send for the first 111 seconds, and are decoded when the cycle ends."));
+
+    const QString why = tr("DT is how far your clock is from the stations you hear.");
+    const QString from = tr(" This is the middle value of %1 decoded in 10 minutes, so one station with a wrong clock doesn't matter.")
+                             .arg(m_clock.stations());
+    switch (m_clock.verdict()) {
+    case ClockHealth::Unknown: setHelp(m_healthBox, why + tr(" It appears once a station is decoded. If none is, check that the PC clock is right.")); break;
+    case ClockHealth::Good:    setHelp(m_healthBox, why + from + tr(" Under 1 second is good.")); break;
+    case ClockHealth::TooFew:  setHelp(m_healthBox, why + tr(" Too few stations to tell whether it is your clock or theirs.")); break;
+    default:                   setHelp(m_healthBox, why + from + tr(" Sync the PC clock: beyond about 2 seconds, stations are missed.")); break;
+    }
 }
 
 void MainWindow::updateCompanion() {
@@ -1039,9 +1116,7 @@ void MainWindow::onSpots(const QList<WsprDecodeJob::Spot>& spots) {
 
         appendCsv(s);
 
-        // DT health from the strongest/most recent spot
-        m_lastDt = s.dt;
-        m_haveDt = true;
+        m_clock.add(s.slotUtc, s.dt);
     }
 
     std::sort(fresh.begin(), fresh.end(), [](const auto& a, const auto& b) { return a.snr > b.snr; });
@@ -1049,14 +1124,13 @@ void MainWindow::onSpots(const QList<WsprDecodeJob::Spot>& spots) {
     m_companion->announce(fresh);
     updateCompanion();
 
-    if (m_haveDt) {
-        const double a = std::fabs(m_lastDt);
-        QString colour = a < 2.0 ? QStringLiteral("#2b2")
-                       : a < 4.0 ? QStringLiteral("#ca3") : QStringLiteral("#b33");
-        QString verdict = a < 2.0 ? tr("good") : a < 4.0 ? tr("marginal") : tr("check clock");
-        m_clockLabel->setText(tr("DT: %1 s (%2)").arg(m_lastDt, 0, 'f', 1).arg(verdict));
-        m_clockLabel->setStyleSheet(QStringLiteral("font-size:15px; color:%1;").arg(colour));
-    }
+    const ClockHealth::Verdict v = m_clock.verdict();
+    const QString verdict = v == ClockHealth::Good ? tr("good") : v == ClockHealth::Marginal ? tr("marginal")
+        : v == ClockHealth::Bad ? tr("check clock") : tr("too few to tell");
+    m_clockLabel->setText(tr("DT: %1 s (%2)").arg(m_clock.middle(), 0, 'f', 1).arg(verdict));
+    m_clockLabel->setStyleSheet(QStringLiteral("font-size:15px; color:%1;")
+        .arg(v == ClockHealth::Good ? QStringLiteral("#2b2") : v == ClockHealth::Bad ? QStringLiteral("#f55") : QStringLiteral("#ca3")));
+    updateHelp();
 }
 
 // ---- CSV logging ----

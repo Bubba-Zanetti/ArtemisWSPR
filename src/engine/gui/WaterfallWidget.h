@@ -31,6 +31,7 @@ public slots:
     void clear();
     void setPassband(int lowHz, int highHz);
     void setZoomed(bool on);        // only the 1400-1600 Hz WSPR window
+    void setPickable(bool on) { m_pickable = on; }   // a click chooses the transmit frequency
     void setDial(double hz);        // for the radio frequencies on the scale
     // Name a decoded station: hz above the dial, in the cycle that began at slotUtc.
     void addLabel(const QDateTime& slotUtc, double hz, const QString& call);
@@ -40,6 +41,7 @@ public:
     static constexpr int kDefaultLowHz = 1300, kDefaultHighHz = 1700;
     double xForHz(double hz) const;
     double hzForX(double x) const;
+    QString helpAt(const QPointF& pos) const;
     void setClockForTest(qint64 epochMs) { m_testNow = epochMs; }
 
 signals:
@@ -79,6 +81,7 @@ private:
     int m_beforeLow = 0, m_beforeHigh = 0;  // when the drag began
     Edge m_drag = NoEdge;
     bool m_zoomed = false;
+    bool m_pickable = true;
     double m_dialHz = 0;
     qint64 m_testNow = 0;
 };

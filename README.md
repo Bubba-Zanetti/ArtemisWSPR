@@ -47,8 +47,8 @@ limits built in are for Australia; check your own.
 
 ## Getting started
 
-[QUICKSTART.txt](docs/QUICKSTART.txt) goes through a first session with a Hermes-Lite 2. For a SunSDR2 DX, choose it
-in Settings and enter the radio's IP address. The PC clock must be right to within about a second.
+The [quick start guide](docs/QUICKSTART.md) goes through a first session with either radio. The program shows it too:
+press **F1**. The PC clock must be right to within about a second.
 
 The SunSDR2 DX needs firmware around 88. Firmware 99.27 encrypts its connection, and doesn't work.
 

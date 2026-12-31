@@ -41,9 +41,12 @@ SpotDbPanel::SpotDbPanel(QWidget* parent)
     auto* top = new QHBoxLayout();
     m_show = new QComboBox(this);
     m_show->addItems({tr("Who heard me"), tr("What I heard"), tr("Both"), tr("Other calls")});
+    m_show->setToolTip(tr("Which spots to look up. Your call is sent to wsprnet.org to search."));
     m_optionsBtn = new QPushButton(tr("Search options"), this);
+    m_optionsBtn->setToolTip(tr("Choose the band, period, stations and order."));
     m_optionsBtn->setCheckable(true);
     m_refreshBtn = new QPushButton(tr("Refresh"), this);
+    m_refreshBtn->setToolTip(tr("Ask wsprnet.org again now."));
     m_autoBox = new QCheckBox(tr("Every %1 min").arg(kAutoMinutes), this);
     m_autoBox->setToolTip(tr("Refresh by itself while this panel is open."));
     top->addWidget(m_show);
@@ -80,6 +83,10 @@ SpotDbPanel::SpotDbPanel(QWidget* parent)
         grid->addWidget(new QLabel(label, m_options), row, col * 2);
         grid->addWidget(w, row, col * 2 + 1);
     };
+    m_band->setToolTip(tr("Only spots on this band."));
+    m_mode->setToolTip(tr("Only spots of this kind. This program uses the two-minute WSPR mode."));
+    m_period->setToolTip(tr("How far back to look."));
+    m_sort->setToolTip(tr("What to put the list in order of."));
     put(0, 0, tr("Call:"), m_call);
     put(0, 1, tr("Reporter:"), m_reporter);
     put(1, 0, tr("Band:"), m_band);
@@ -93,7 +100,9 @@ SpotDbPanel::SpotDbPanel(QWidget* parent)
     ticks->addWidget(m_noSpecial);
     ticks->addStretch();
     auto* reset = new QPushButton(tr("Reset"), m_options);
+    reset->setToolTip(tr("Back to the usual search for your own call."));
     auto* apply = new QPushButton(tr("Search"), m_options);
+    apply->setToolTip(tr("Search wsprnet.org with these options."));
     ticks->addWidget(reset);
     ticks->addWidget(apply);
     grid->addLayout(ticks, 4, 0, 1, 4);
@@ -117,6 +126,7 @@ SpotDbPanel::SpotDbPanel(QWidget* parent)
     m_status->setTextFormat(Qt::PlainText);
     m_status->setWordWrap(true);
     auto* web = new QPushButton(tr("Open website"), this);
+    web->setToolTip(tr("Open the spots page of wsprnet.org in your browser."));
     foot->addWidget(m_status, 1);
     foot->addWidget(web);
     root->addLayout(foot);
