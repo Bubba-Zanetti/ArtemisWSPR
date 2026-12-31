@@ -103,6 +103,7 @@ private:
                       int filterLowHz, int filterHighHz, QString* why);
     void endTx();
     QString txPowerSummary() const;
+    QString txMHz() const;
     void applyPowerSetting();              // for the band we are on
     bool learnPower();                     // from the transmission just ended; true = said something
     void publishTxState();

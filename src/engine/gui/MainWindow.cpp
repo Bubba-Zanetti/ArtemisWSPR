@@ -424,8 +424,8 @@ void MainWindow::updateTxControls() {
         break;
     case WsprRxEngine::TxQueued: s = m_hop->isChecked() ? tr("Will transmit in the next cycle on %1").arg(txBands().join(tr(" or ")))
                                        : tr("Will transmit at the start of the next cycle"); break;
-    case WsprRxEngine::TxOnAir:  s = tr("TRANSMITTING"); break;
-    case WsprRxEngine::TxTuning: s = tr("TUNING"); break;
+    case WsprRxEngine::TxOnAir:  s = tr("TRANSMITTING on %1").arg(txFrequency()); break;
+    case WsprRxEngine::TxTuning: s = tr("TUNING on %1").arg(txFrequency()); break;
     default:
         s = !bandOk && m_hop->isChecked() ? tr("TX off — no hopping transmit bands ticked in Settings")
           : !bandOk  ? tr("TX off — %1 is receive-only in this app").arg(m_band->currentText())
@@ -521,13 +521,17 @@ void MainWindow::onTxState(int state, double toneHz) {
     updateTxControls();
 }
 
+QString MainWindow::txFrequency() const {
+    return tr("%1 MHz").arg((wsprDialForBand(m_band->currentText()) + m_txTone) / 1e6, 0, 'f', 6);
+}
+
 void MainWindow::onTxPower(double watts, double swr) {
     QString reading = tr("radio reports %1 W").arg(watts, 0, 'f', watts < 1 ? 2 : 1);
     if (swr > 0) reading += tr(", SWR %1").arg(swr, 0, 'f', 1);
     if (m_txState == WsprRxEngine::TxOnAir)
-        m_txStatus->setText(tr("TRANSMITTING — %1").arg(reading));
+        m_txStatus->setText(tr("TRANSMITTING on %1 — %2").arg(txFrequency(), reading));
     else if (m_txState == WsprRxEngine::TxTuning)
-        m_txStatus->setText(tr("TUNING — %1").arg(reading));
+        m_txStatus->setText(tr("TUNING on %1 — %2").arg(txFrequency(), reading));
 }
 
 // ---- persistence ----

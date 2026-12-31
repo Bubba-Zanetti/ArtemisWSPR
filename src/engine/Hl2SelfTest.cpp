@@ -132,6 +132,8 @@ int main(int argc, char** argv)
             const double shown = watts, shownSwr = swr;
             check(waitFor([&] { return !radio.keyed; }, 8000), QStringLiteral("stops by itself"));
             waitFor([] { return false; }, 300);
+            check(log.last().contains(QStringLiteral("Tuning finished; radio reported")) && log.last().contains(QStringLiteral(" on 7.040120 MHz")),
+                  QStringLiteral("the log gives the power and frequency"));
             check(radio.keyUps == before + 1 && state == WsprRxEngine::TxArmed, QStringLiteral("keyed once"));
             check(radio.txHz == quint32(dial), QStringLiteral("transmit frequency is the dial"));
             check(radio.pa && radio.drive == 255, QStringLiteral("power amplifier on, full drive"));
@@ -167,6 +169,8 @@ int main(int argc, char** argv)
             check(log.join(' ').contains(QStringLiteral("SWR is 4.0")), QStringLiteral("says why"));
         } else {
             check(state == WsprRxEngine::TxArmed, QStringLiteral("finished normally"));
+            check(log.filter(QStringLiteral("Transmission finished; radio reported")).join(' ').contains(QStringLiteral(" on 7.040080 MHz")),
+                  QStringLiteral("the log gives the power and frequency"));
             // A dropped or late packet of audio shows as a hole in a constant signal.
             std::size_t hole = 0, worst = 0;
             const auto first = std::size_t((1.2 - start) * kIqRate);

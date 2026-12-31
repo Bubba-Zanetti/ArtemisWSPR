@@ -66,6 +66,7 @@ private:
     void reportBug();
     void applyPassband();                    // m_cfg passband -> waterfall and engine
     void updateTxControls();
+    QString txFrequency() const;             // middle of our signal, "7.040131 MHz"
     void fillPowerList(double watts);        // the steps this radio offers
     QStringList txBands() const;             // where Enable TX would let it transmit
     void loadSettings();

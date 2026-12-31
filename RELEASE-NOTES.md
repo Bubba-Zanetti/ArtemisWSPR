@@ -15,6 +15,7 @@ under **About**.
 - About has **Report a bug**, **Request a feature** and **Copy diagnostics**. The first two open a form on GitHub in
   the browser. Diagnostics leave out your call, grid, radio address and folder names. After an error, a **Report this**
   button appears at the bottom of the window.
+- The transmit frequency is shown beside the power the radio reports, while transmitting and in the log afterwards.
 
 ## 0.7 (2026-12-31)
 

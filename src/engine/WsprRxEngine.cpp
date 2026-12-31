@@ -513,7 +513,7 @@ bool WsprRxEngine::beginTx(qint64 slotIndex)
     m_lastTxSlot = slotIndex;
     emit logLine(QStringLiteral(">>> TRANSMITTING \"%1\" at %2 W on %3 MHz")
         .arg(plan.message).arg(m_txWatts)
-        .arg(QString::number((currentDialHz() + m_txToneHz + kTxCentreOffsetHz) / 1e6, 'f', 6)));
+        .arg(txMHz()));
     publishTxState();
     return true;
 }
@@ -543,8 +543,8 @@ void WsprRxEngine::tuneTx(bool on)
         if (startSession(WsprTxEngine::tuneTone(m_txToneHz + kTxCentreOffsetHz, kTuneSec, rate, m_cfg.txAmplitude),
                          rate, 0.0, 100, 3000, &why)) {
             m_slotPartial = true;          // receiving stopped, so this slot can't be decoded
-            emit logLine(QStringLiteral(">>> TUNING: steady tone, %1 W, %2 s on %3")
-                             .arg(m_txWatts).arg(int(kTuneSec)).arg(m_band));
+            emit logLine(QStringLiteral(">>> TUNING: steady tone, %1 W, %2 s on %3 MHz")
+                             .arg(m_txWatts).arg(int(kTuneSec)).arg(txMHz()));
         } else {
             m_tuning = false;
             m_txArmed = false;
@@ -554,12 +554,19 @@ void WsprRxEngine::tuneTx(bool on)
     publishTxState();
 }
 
+// The middle of our signal.
+QString WsprRxEngine::txMHz() const
+{
+    return QString::number((currentDialHz() + m_txToneHz + kTxCentreOffsetHz) / 1e6, 'f', 6);
+}
+
 QString WsprRxEngine::txPowerSummary() const
 {
     QString power = m_fwdCount
         ? QStringLiteral("radio reported %1 W average, %2 W peak")
               .arg(m_fwdSum / m_fwdCount, 0, 'g', 2).arg(m_fwdMax, 0, 'g', 2)
         : QStringLiteral("the radio reported no power reading");
+    power += QStringLiteral(" on %1 MHz").arg(txMHz());
     if (m_swrMax > 0) power += QStringLiteral(", SWR %1").arg(m_tuning ? m_swr : m_swrMax, 0, 'f', 1);
     if (m_paTempC > 0) power += QStringLiteral(", %1 \u00b0C").arg(m_paTempC, 0, 'f', 0);
     return power;
