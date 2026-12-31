@@ -45,7 +45,8 @@ under **About**.
 
 - Most of what is new has been tested with a simulated radio, not yet on a real one. That includes the frequency
   correction change, and how well the call signs line up with their traces.
-- Hermes-Lite 2 has been tested only with a simulated radio.
+- Hermes-Lite 2 has had limited testing on a real radio, with good results on receive and transmit. Its power
+  calibration has been tested only with a simulated radio.
 - Tested only on Windows 11.
 
 ## 0.7 (2026-12-31)

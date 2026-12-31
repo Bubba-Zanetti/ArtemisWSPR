@@ -1,7 +1,7 @@
 # ArtemisWSPR quick start
 
-For a SunSDR2 DX or a Hermes-Lite 2. **Start with receive.** Hermes-Lite 2 support has been checked with a simulated
-radio, not yet a real one.
+For a SunSDR2 DX or a Hermes-Lite 2. **Start with receive.** The Hermes-Lite 2 has had limited testing on a
+real radio, with good results on receive and transmit.
 
 Point the mouse at almost anything in the program to see what it does. Press **F1** to open this guide.
 

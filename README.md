@@ -9,8 +9,8 @@ It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT 
 
 | | SunSDR2 DX | Hermes-Lite 2 |
 |---|---|---|
-| Receive | Works on the air | Tested only with a simulated radio |
-| Transmit | Works on the air, heard over 14,000 km away at about 1 W | Tested only with a simulated radio |
+| Receive | Works on the air | Works on the air, in limited testing |
+| Transmit | Works on the air, heard over 14,000 km away at about 1 W | Works on the air, in limited testing |
 | Power calibration | Tested only with simulated readings | Tested only with a simulated radio |
 
 ## Download

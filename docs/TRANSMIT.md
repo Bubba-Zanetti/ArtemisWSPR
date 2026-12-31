@@ -1,7 +1,7 @@
 # How transmitting works
 
-Status (2026-12-30): **used on the air with a SunSDR2 DX. With a Hermes-Lite 2 it has only been
-tested against a simulated radio.** The first key must be into a dummy load, by the operator.
+Status (2026-12-31): **used on the air with a SunSDR2 DX, and in limited testing with a
+Hermes-Lite 2.** The first key must be into a dummy load, by the operator.
 
 ## What can key the radio
 
