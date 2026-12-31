@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "AboutDialog.h"
+#include "BugReport.h"
 #include "WaterfallWidget.h"
 #include "CycleIndicator.h"
 #include "SettingsDialog.h"
@@ -9,7 +10,11 @@
 #include "WsprMessage.h"
 #include "WsprTxEngine.h"
 
+#include <QClipboard>
 #include <QCoreApplication>
+#include <QDesktopServices>
+#include <QGuiApplication>
+#include <QSysInfo>
 #include <QComboBox>
 #include <QLineEdit>
 #include <QCheckBox>
@@ -147,7 +152,7 @@ void MainWindow::buildUi() {
     aboutBtn->setToolTip(tr("What this program is for, and who made it."));
     tb->addWidget(aboutBtn);
     connect(aboutBtn, &QPushButton::clicked, this, [this] {
-        auto* about = new AboutDialog(this);
+        auto* about = new AboutDialog([this] { return diagnostics(); }, [this] { reportBug(); }, this);
         about->setAttribute(Qt::WA_DeleteOnClose);
         about->open();
     });
@@ -253,6 +258,16 @@ void MainWindow::buildUi() {
     split->addWidget(m_spots);
     m_clearSpots = new QPushButton(tr("Clear spots"), this);
     m_clearSpots->setToolTip(tr("Empties the table. The daily CSV file is kept."));
+    m_reportThis = new QPushButton(tr("Report this"), this);
+    m_reportThis->setToolTip(tr("Copies the diagnostics and opens a bug report form on github.com. "
+                                "Nothing is posted until you submit it there."));
+    m_reportThis->hide();
+    connect(m_reportThis, &QPushButton::clicked, this, [this] {
+        reportBug();
+        m_reportThis->hide();
+        onLogLine(tr("Diagnostics copied. Paste them into the form, and check them before you post."));
+    });
+    statusBar()->addPermanentWidget(m_reportThis);
     statusBar()->addPermanentWidget(m_clearSpots);
 
     m_log = new QPlainTextEdit(split);
@@ -805,6 +820,34 @@ void MainWindow::onSettings() {
 void MainWindow::onLogLine(const QString& text) {
     m_log->appendPlainText(QStringLiteral("%1  %2")
         .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss")), text));
+    for (const char* error : {"Connection error", "Decode error", "Transmit failed", "Decoder not found"})
+        if (text.startsWith(QLatin1String(error))) m_reportThis->show();
+}
+
+QString MainWindow::diagnostics() const {
+    const WsprConfig c = gatherConfig();
+    QStringList out{
+        tr("ArtemisWSPR %1 on %2").arg(QCoreApplication::applicationVersion(), QSysInfo::prettyProductName()),
+        tr("Radio: %1, %2").arg(c.radio, m_connected ? tr("connected") : tr("not connected")),
+        tr("Band: %1%2").arg(m_band->currentText(),
+            c.bandHop ? tr(", hopping over %1").arg(c.hopBands.join(QLatin1Char(' '))) : QString()),
+        tr("Passband: %1 to %2 Hz, AGC %3, deep %4, correction %5 ppm").arg(c.audioLowHz).arg(c.audioHighHz)
+            .arg(c.agcMode, c.deepDecode ? tr("on") : tr("off")).arg(c.freqCorrectionPpm),
+        tr("Transmit: %1, %2 W, automatic %3%, power calibration %4")
+            .arg(m_txState == WsprRxEngine::TxOff ? tr("off") : tr("on")).arg(m_txPower->currentData().toDouble())
+            .arg(m_txAuto->value()).arg(c.powerCalibrate ? tr("on") : tr("off")),
+        tr("Upload: %1, %2").arg(c.uploadToWsprnet ? tr("on") : tr("off"), m_clockLabel->text()),
+        QString(), tr("Latest log lines (UTC):")};
+    const QStringList log = m_log->toPlainText().split(QLatin1Char('\n'));
+    out += log.mid(std::max<qsizetype>(0, log.size() - 60));
+    return QStringLiteral("```\n%1\n```\n").arg(scrubReport(out.join(QLatin1Char('\n')), c.reporterCall,
+        c.reporterGrid, c.radioHost, c.radioSerial));
+}
+
+void MainWindow::reportBug() {
+    QGuiApplication::clipboard()->setText(diagnostics());
+    QDesktopServices::openUrl(bugReportUrl(QCoreApplication::applicationVersion(),
+        m_cfg.radio == QLatin1String("hl2") ? tr("Hermes-Lite 2") : tr("SunSDR2 DX"), QSysInfo::prettyProductName()));
 }
 
 void MainWindow::onConnectionChanged(bool connected, const QString& detail) {

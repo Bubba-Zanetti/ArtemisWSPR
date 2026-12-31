@@ -1,5 +1,6 @@
 #pragma once
 #include <QDialog>
+#include <functional>
 
 namespace artemiswspr {
 
@@ -7,7 +8,8 @@ namespace artemiswspr {
 class AboutDialog : public QDialog {
     Q_OBJECT
 public:
-    explicit AboutDialog(QWidget* parent = nullptr);
+    // diagnostics() gives the text to copy, already safe to post.
+    AboutDialog(std::function<QString()> diagnostics, std::function<void()> reportBug, QWidget* parent = nullptr);
 };
 
 } // namespace artemiswspr

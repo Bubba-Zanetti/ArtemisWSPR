@@ -1,6 +1,11 @@
 #include "AboutDialog.h"
+#include "BugReport.h"
 
+#include <QClipboard>
 #include <QCoreApplication>
+#include <QDesktopServices>
+#include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QGridLayout>
 #include <QLabel>
 #include <QPixmap>
@@ -9,7 +14,8 @@
 
 namespace artemiswspr {
 
-AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
+AboutDialog::AboutDialog(std::function<QString()> diagnostics, std::function<void()> reportBug, QWidget* parent)
+    : QDialog(parent) {
     setWindowTitle(tr("About"));
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
 
@@ -55,14 +61,47 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     close->setDefault(true);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
 
+    // Reports go to the project's public GitHub page, in the browser.
+    auto* note = text(tr("Reports are public, and need a GitHub account."), 13, false);
+    auto* bug = new QPushButton(tr("Report a bug"), this);
+    bug->setToolTip(tr("Copies the diagnostics and opens a form on github.com, with the version, radio type "
+                       "and Windows version filled in. Nothing is posted until you submit it there."));
+    connect(bug, &QPushButton::clicked, this, [reportBug, note] {
+        reportBug();
+        note->setText(tr("Diagnostics copied. Paste them into the form, and check them before you post."));
+    });
+    auto* idea = new QPushButton(tr("Request a feature"), this);
+    idea->setToolTip(tr("Opens a form on github.com, with the version filled in."));
+    connect(idea, &QPushButton::clicked, this, [] {
+        QDesktopServices::openUrl(featureRequestUrl(QCoreApplication::applicationVersion()));
+    });
+    auto* copy = new QPushButton(tr("Copy diagnostics"), this);
+    copy->setToolTip(tr("Copies the version, main settings and latest log lines. Your call, grid, radio address "
+                        "and folder names are left out."));
+    connect(copy, &QPushButton::clicked, this, [diagnostics, note] {
+        QGuiApplication::clipboard()->setText(diagnostics());
+        note->setText(tr("Diagnostics copied. Check them before you post."));
+    });
+    auto* reports = new QHBoxLayout;
+    for (QPushButton* b : {bug, idea, copy}) {
+        b->setAutoDefault(false);
+        reports->addWidget(b);
+    }
+    reports->addStretch();
+    right->addLayout(reports);
+    right->addWidget(note);
+
     auto* grid = new QGridLayout(this);
     grid->setContentsMargins(24, 24, 24, 20);
     grid->setHorizontalSpacing(20);
-    grid->addWidget(photo, 0, 0, Qt::AlignTop);
+    auto* left = new QVBoxLayout;
+    left->addWidget(photo);
+    left->addWidget(caption);
+    left->addStretch();
+    grid->addLayout(left, 0, 0);
     grid->addLayout(right, 0, 1);
-    grid->addWidget(caption, 1, 0);
     grid->addWidget(close, 1, 1, Qt::AlignRight);
-    setFixedSize(752, 330);
+    setFixedSize(752, 400);
 }
 
 } // namespace artemiswspr

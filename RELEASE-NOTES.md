@@ -12,6 +12,9 @@ under **About**.
 - Decoded stations are named on the waterfall, over their traces.
 - The waterfall holds about 6 minutes instead of 2, with a line and UTC time at the start of each cycle.
 - "Zoom to the WSPR window" shows only the part where the stations are.
+- About has **Report a bug**, **Request a feature** and **Copy diagnostics**. The first two open a form on GitHub in
+  the browser. Diagnostics leave out your call, grid, radio address and folder names. After an error, a **Report this**
+  button appears at the bottom of the window.
 
 ## 0.7 (2026-12-31)
 

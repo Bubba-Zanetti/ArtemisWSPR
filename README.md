@@ -54,6 +54,11 @@ The SunSDR2 DX needs firmware around 88. Firmware 99.27 encrypts its connection,
 
 To build it yourself, see [Building](docs/BUILDING.md).
 
+## Reporting problems
+
+Choose **About**, then **Report a bug** or **Request a feature**, or use the
+[Issues](https://github.com/Bubba-Zanetti/ArtemisWSPR/issues) page. Reports are public and need a GitHub account.
+
 ## Privacy
 
 Nothing is sent to the internet unless you ask. **Upload spots** sends your call, grid and what you heard to

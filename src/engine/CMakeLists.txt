@@ -219,6 +219,7 @@ add_executable(artemis-wspr-gui WIN32
     gui/SettingsDialog.cpp
     gui/SpotDbPanel.cpp
     gui/AboutDialog.cpp
+    gui/BugReport.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/version.rc"
     WsprnetQuery.cpp
     WsprRxEngine.cpp
@@ -255,6 +256,7 @@ add_executable(wspr-band-selftest
     gui/SettingsDialog.cpp
     gui/SpotDbPanel.cpp
     gui/AboutDialog.cpp
+    gui/BugReport.cpp
     WsprnetQuery.cpp
     WsprRxEngine.cpp
     WsprDecodeJob.cpp

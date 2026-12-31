@@ -3,6 +3,8 @@
 // Never transmits. Settings go to a file in the work folder, not the user's own.
 //
 // Usage: wspr-band-selftest <workdir>
+#include "AboutDialog.h"
+#include "BugReport.h"
 #include "FakeHl2.h"
 #include "MainWindow.h"
 #include "WaterfallWidget.h"
@@ -10,6 +12,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QUrlQuery>
 #include <QDir>
 #include <QMouseEvent>
 #include <QTimeZone>
@@ -101,6 +104,38 @@ void testWaterfall(const QString& work)
     check(std::abs(clicked - 1450) < 1, QStringLiteral("and when zoomed"));
     check(w.grab().save(QDir(work).filePath(QStringLiteral("waterfall-zoom.png"))), QStringLiteral("draws zoomed"));
 }
+
+// What must never reach a public bug report. Nothing is opened or sent.
+void testReport(const QString& work)
+{
+    auto scrub = [](const char* s) {
+        return scrubReport(QString::fromUtf8(s), QStringLiteral("K1ABC"), QStringLiteral("FN42ab"),
+                           QStringLiteral("shackradio"), QStringLiteral("SN1234"));
+    };
+    const char* cases[][2] = {
+        {"Connecting to SunSDR2 DX at 192.168.1.50 ...", "Connecting to SunSDR2 DX at <address> ..."},
+        {"at shackradio, serial SN1234", "at <address>, serial <serial>"},
+        {"mac 00:1c:c0:A2:13:dd", "mac <address>"},
+        {"could not write C:\\Users\\Some Person\\x\\a.wav\nnext", "could not write <folder>\nnext"},
+        {"at D:/My Files/wsprd.exe", "at <folder>"},
+        {"on \\\\server\\share name", "on <folder>"},
+        {"\"K1ABC FN42 30\" and k1abc/p FN42AB", "\"<my call> <my grid> 30\" and <my call>/p <my grid>"},
+        {"write to a.person@example.com", "write to <email>"},
+        {"02:11:08  VK0AAA 7.040100 MHz https://wsprnet.org/x FN43", "02:11:08  VK0AAA 7.040100 MHz https://wsprnet.org/x FN43"},
+    };
+    for (const auto& c : cases) {
+        const QString got = scrub(c[0]);
+        check(got == QString::fromUtf8(c[1]), QStringLiteral("report: %1").arg(got).replace(QLatin1Char('\n'), QLatin1Char('|')));
+    }
+    const QUrl u = bugReportUrl(QStringLiteral("0.8"), QStringLiteral("R&D+ #1"), QStringLiteral("Windows 11"));
+    const QString body = QUrlQuery(u).queryItemValue(QStringLiteral("body"), QUrl::FullyDecoded);
+    check(u.isValid() && u.host() == QLatin1String("github.com") && body.contains(QStringLiteral("**Radio:** R&D+ #1\n")),
+          QStringLiteral("bug form address"));
+    check(!u.toString(QUrl::FullyEncoded).contains(QLatin1Char('+')) && u.toEncoded().size() < 2000, QStringLiteral("safely encoded, and short"));
+    check(featureRequestUrl(QStringLiteral("0.8")).isValid(), QStringLiteral("feature form address"));
+    AboutDialog about([] { return QString(); }, [] {});
+    about.grab().save(QDir(work).filePath(QStringLiteral("about.png")));
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -116,6 +151,7 @@ int main(int argc, char** argv)
     qRegisterMetaType<QList<artemiswspr::WsprDecodeJob::Spot>>("QList<artemiswspr::WsprDecodeJob::Spot>");
     qRegisterMetaType<QVector<float>>("QVector<float>");
 
+    testReport(work);
     testWaterfall(work);
 
     QThread radioThread;
@@ -160,6 +196,14 @@ int main(int argc, char** argv)
             if (!ok) std::fprintf(stderr, "      status \"%s\", list %s, radio %u Hz\n",
                 qPrintable(w.statusBar()->currentMessage()), qPrintable(band->currentText()), unsigned(radio.m_rxHz));
         };
+        const auto buttonNamed = [&](const char* name) {
+            for (auto* b : w.findChildren<QPushButton*>()) if (b->text() == QLatin1String(name)) return b;
+            return static_cast<QPushButton*>(nullptr);
+        };
+        auto* reportThis = buttonNamed("Report this");
+        check(reportThis && reportThis->isHidden(), QStringLiteral("no Report this button without an error"));
+        QMetaObject::invokeMethod(&w, "onLogLine", Q_ARG(QString, QStringLiteral("Connection error: test")));
+        check(reportThis && !reportThis->isHidden(), QStringLiteral("and one after an error"));
         connectBtn->click();
         agrees(QStringLiteral("40m"), false, 90000);
         auto* wf = w.findChild<WaterfallWidget*>();

@@ -62,6 +62,8 @@ private slots:
 private:
     void buildUi();
     void updateFrequencyTitle();
+    QString diagnostics() const;             // for a bug report, with private details taken out
+    void reportBug();
     void applyPassband();                    // m_cfg passband -> waterfall and engine
     void updateTxControls();
     void fillPowerList(double watts);        // the steps this radio offers
@@ -111,6 +113,7 @@ private:
     // bottom
     QTableWidget*   m_spots = nullptr;
     QPushButton*    m_clearSpots = nullptr;
+    QPushButton*    m_reportThis = nullptr;  // appears after an error
     QPlainTextEdit* m_log = nullptr;
 
     // WSPRnet spots, at the right
