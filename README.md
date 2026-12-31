@@ -48,7 +48,14 @@ limits built in are for Australia; check your own.
 ## Getting started
 
 The [quick start guide](docs/QUICKSTART.md) goes through a first session with either radio. The program shows it too:
-press **F1**. The PC clock must be right to within about a second.
+press **F1**.
+
+The PC clock must be right to within about a second. If Windows doesn't keep it that close, use **one** of these free
+programs, not two together:
+
+- [Dimension 4](http://www.thinkman.com/dimension4/)
+- [Meinberg NTP](https://www.meinbergglobal.com/english/sw/ntp.htm)
+- [BktTimeSync](https://www.maniaradio.it/en/bkttimesync.html)
 
 The SunSDR2 DX needs firmware around 88. Firmware 99.27 encrypts its connection, and doesn't work.
 

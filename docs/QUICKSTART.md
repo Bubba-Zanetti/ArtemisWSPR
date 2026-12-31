@@ -9,7 +9,10 @@ Point the mouse at almost anything in the program to see what it does. Press **F
 
 - Unzip the whole folder somewhere you can write to, such as Documents. There is nothing to install.
 - Check that the PC clock is right to within about a second. In Windows: **Settings > Time & language > Date & time >
-  Sync now**. A time program such as Dimension 4 is fine too.
+  Sync now**. If it drifts, a free time program can keep it right. Use only one:
+  [Dimension 4](http://www.thinkman.com/dimension4/),
+  [Meinberg NTP](https://www.meinbergglobal.com/english/sw/ntp.htm) or
+  [BktTimeSync](https://www.maniaradio.it/en/bkttimesync.html).
 - Close any other program that is using the radio.
 - Run **artemis-wspr-gui.exe**. Windows may say "Windows protected your PC", because the program isn't signed. Choose
   **More info > Run anyway** if you trust where it came from. If Windows asks about network access, allow it.
