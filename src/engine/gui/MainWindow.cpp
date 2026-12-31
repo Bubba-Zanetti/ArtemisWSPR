@@ -434,6 +434,7 @@ void MainWindow::updateTxControls() {
     m_txStatus->setText(s);
     m_txStatus->setStyleSheet(on ? QStringLiteral("color:#ffb800;font-weight:bold;") : QString());
     m_cycle->setTransmitting(onAir);
+    m_cycle->setConnected(m_connected);
     m_waterfall->setTxMarker(on ? m_txTone : m_txFreq->value() > m_txFreq->minimum() ? m_txFreq->value() : 0, onAir);
 }
 

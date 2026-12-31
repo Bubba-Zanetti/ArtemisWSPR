@@ -5,6 +5,7 @@
 // Usage: wspr-band-selftest <workdir>
 #include "AboutDialog.h"
 #include "BugReport.h"
+#include "CycleIndicator.h"
 #include "FakeHl2.h"
 #include "MainWindow.h"
 #include "WaterfallWidget.h"
@@ -204,8 +205,13 @@ int main(int argc, char** argv)
         check(reportThis && reportThis->isHidden(), QStringLiteral("no Report this button without an error"));
         QMetaObject::invokeMethod(&w, "onLogLine", Q_ARG(QString, QStringLiteral("Connection error: test")));
         check(reportThis && !reportThis->isHidden(), QStringLiteral("and one after an error"));
+        auto* cycle = w.findChild<CycleIndicator*>();
+        check(cycle && !cycle->isConnected(), QStringLiteral("the cycle clock is grey before connecting"));
+        w.resize(960, 720);
+        w.grab().save(QDir(work).filePath(QStringLiteral("window-idle.png")));
         connectBtn->click();
         agrees(QStringLiteral("40m"), false, 90000);
+        check(cycle->isConnected(), QStringLiteral("and normal once connected"));
         auto* wf = w.findChild<WaterfallWidget*>();
         wf->resize(900, 400);
         auto noiseAbove = [&] { return brightness(wf, 1640, 1690); };
@@ -230,6 +236,8 @@ int main(int argc, char** argv)
         band->setCurrentText(QStringLiteral("20m"));   // two quick changes: the last one counts
         band->setCurrentText(QStringLiteral("30m"));
         agrees(QStringLiteral("30m"), false, 3000);
+        connectBtn->click();
+        check(!cycle->isConnected(), QStringLiteral("and grey again after disconnecting"));
         check(radio.keyUps == 0, QStringLiteral("never keyed"));
     }
     radioThread.quit();
