@@ -6,6 +6,7 @@
 #include <QList>
 #include <QVector>
 #include <QElapsedTimer>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -137,6 +138,12 @@ private:
     double m_radioHz = 0;                  // last frequency the radio backend confirmed
     bool   m_configured = false;
     bool   m_connected = false;
+    // A Hermes-Lite 2 that is slow to start streaming is asked again, up to
+    // kHl2ConnectRetries times, before the error is shown.
+    static constexpr int kHl2ConnectRetries = 2;
+    int    m_connectRetries = 0;
+    std::function<void()> m_connectAgain;
+    QTimer* m_retryTimer = nullptr;
 
     // --- transmit ---
     std::unique_ptr<WsprTxSession> m_tx;   // exists only around a transmission

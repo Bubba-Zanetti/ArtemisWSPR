@@ -1,6 +1,7 @@
 @echo off
 REM Offline: HL2 transmit against a simulated radio on this PC (127.0.0.1). No real
-REM radio involved. tune = 1 min, swr, rx and wspr = up to 4 min each. Exit 0 = pass.
+REM radio involved. tune = 1 min, swr, rx and wspr = up to 4 min each, slowstart = 30 s.
+REM slowstart: a radio slow to start streaming is asked again. Exit 0 = pass.
 setlocal
 cd /d "%~dp0\.."
 set ENGDIR=build-engine\artemiswspr-engine

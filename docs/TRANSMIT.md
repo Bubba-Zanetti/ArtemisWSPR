@@ -1,8 +1,8 @@
 # How transmitting works
 
-Status (2026-12-31): **used on the air with a SunSDR2 DX, and in limited testing with a
-Hermes-Lite 2. The ANAN-G2, G2-1K, 7000DLE and 8000DLE have been tested only against a
-simulated radio.** The first key must be into a dummy load, by the operator.
+Status (2027-01-01): **used on the air with a SunSDR2 DX, and in limited testing with a
+Hermes-Lite 2 and an ANAN-G2. The ANAN-G2-1K, 7000DLE and 8000DLE have been tested only
+against a simulated radio.** The first key must be into a dummy load, by the operator.
 
 ## What can key the radio
 
@@ -61,7 +61,8 @@ radio stops taking audio, or reports more than twice the set power + 3 W for a s
 ## Tests (no radio)
 
     tests\run-all.ps1              all of these at once, about 4 minutes
-    tests\hl2-selftest.cmd         HL2 backend against a simulated radio
+    tests\hl2-selftest.cmd         HL2 backend against a simulated radio: tune, cal, swr, rx,
+                                   wspr, slowstart (a radio slow to start streaming)
     tests\anan-selftest.cmd        ANAN backend against a simulated radio: tune, cal, meter,
                                    over (far too much power), swr, rx, wspr
     tests\txsession-selftest.cmd   keying, pacing, faults, then wsprd decodes the result

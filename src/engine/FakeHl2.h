@@ -56,6 +56,8 @@ public:
     double heardHz = 0;                        // its lowest tone; 0 = nothing on the band
     std::atomic<int> keyUps{0};
     std::atomic<quint16> port{0};
+    int slowStartMs = 0;                       // ignore every start for this long after the first
+    std::atomic<int> startsIgnored{0};
     std::atomic<quint32> m_rxHz{0};            // where it was told to receive
     // Read these only when unkeyed.
     std::vector<std::complex<float>> iq;       // everything sent while keyed, one per 1/48000 s
@@ -85,7 +87,12 @@ private:
             m_socket->readDatagram(d.data(), d.size(), &from, &fromPort);
             const auto* p = reinterpret_cast<const quint8*>(d.constData());
             if (d.size() < 4 || p[0] != 0xEF || p[1] != 0xFE) continue;
-            if (p[2] == 0x04) m_streaming = p[3] & 1;
+            if (p[2] == 0x04) {
+                const bool start = p[3] & 1;
+                if (start && !m_firstStart.isValid()) m_firstStart.start();
+                if (start && slowStartMs > 0 && m_firstStart.elapsed() < slowStartMs) ++startsIgnored;
+                else m_streaming = start;
+            }
             if (d.size() == 1032 && p[2] == 0x01 && p[3] == 0x02) {
                 control(p + 8);
                 control(p + 8 + 512);
@@ -179,6 +186,7 @@ private:
 
     QUdpSocket* m_socket = nullptr;
     bool m_streaming = false;
+    QElapsedTimer m_firstStart;
     quint32 m_seq = 0;
     int m_turn = 0, m_forward = 0;
     qint64 m_sample = -1;

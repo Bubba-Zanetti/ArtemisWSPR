@@ -3,7 +3,7 @@
 $logs = Join-Path $PSScriptRoot '..\build-engine\test-logs'
 New-Item -ItemType Directory -Force $logs | Out-Null
 $tests = @('sched', 'pipeline', 'tx', 'txsession', 'upload', 'query', 'level', 'band') | ForEach-Object { @{ Name = $_; Cmd = "$_-selftest.cmd"; Arg = '' } }
-$tests += @('tune', 'cal', 'swr', 'rx', 'wspr') | ForEach-Object { @{ Name = "hl2-$_"; Cmd = 'hl2-selftest.cmd'; Arg = $_ } }
+$tests += @('tune', 'cal', 'swr', 'rx', 'wspr', 'slowstart') | ForEach-Object { @{ Name = "hl2-$_"; Cmd = 'hl2-selftest.cmd'; Arg = $_ } }
 $tests += @('tune', 'cal', 'meter', 'over', 'swr', 'rx', 'wspr') | ForEach-Object { @{ Name = "anan-$_"; Cmd = 'anan-selftest.cmd'; Arg = $_ } }
 $running = foreach ($t in $tests) {
     $log = Join-Path $logs "$($t.Name).log"

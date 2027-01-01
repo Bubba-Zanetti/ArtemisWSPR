@@ -159,12 +159,22 @@ void WsprRxEngine::start()
 
     emit logLine(QStringLiteral("Connecting to %1 at %2 ...")
                      .arg(radioDisplayName(), m_cfg.radioHost));
+    m_connectRetries = 0;
+    m_connectAgain = [this, req] { if (m_backend && !m_connected) m_backend->connectRadio(req); };
+    if (!m_retryTimer) {
+        m_retryTimer = new QTimer(this);
+        m_retryTimer->setSingleShot(true);
+        m_retryTimer->setInterval(1500);            // let the backend finish stopping
+        connect(m_retryTimer, &QTimer::timeout, this, [this] { if (m_connectAgain) m_connectAgain(); });
+    }
     backend->connectRadio(req);
 }
 
 void WsprRxEngine::stop()
 {
     disarmTx(QStringLiteral("disconnecting"));
+    if (m_retryTimer) m_retryTimer->stop();
+    m_connectAgain = nullptr;
     if (m_slotTimer) m_slotTimer->stop();
     if (m_backend) m_backend->disconnectRadio();
     m_connected = false;
@@ -255,6 +265,7 @@ void WsprRxEngine::setStation(const QString& call, const QString& grid)
 void WsprRxEngine::onConnected()
 {
     m_connected = true;
+    m_connectRetries = 0;
     configureSlice();
     const QString detail = receiving();
     emit connectionChanged(true, detail);
@@ -304,6 +315,17 @@ void WsprRxEngine::onConnectionError(const QString& reason)
     if (m_tx || m_txStarting) {
         m_txFault = reason;
         if (m_tx) m_tx->abort();
+        return;
+    }
+    // A Hermes-Lite 2 that has not started streaming within the backend's 2 s is
+    // often still busy from the last program that used it; asking again usually
+    // works, which is what the operator had to do by hand.
+    if (wsprIsHl2(m_cfg.radio) && !m_connected && m_connectAgain && m_retryTimer
+        && reason.contains(QLatin1String("no IQ stream")) && m_connectRetries < kHl2ConnectRetries) {
+        ++m_connectRetries;
+        emit logLine(QStringLiteral("The Hermes-Lite 2 did not start sending within 2 seconds. "
+                                    "Trying again (%1 of %2) ...").arg(m_connectRetries).arg(kHl2ConnectRetries));
+        m_retryTimer->start();
         return;
     }
     disarmTx(QStringLiteral("radio error"));

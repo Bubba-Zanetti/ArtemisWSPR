@@ -10,8 +10,10 @@
 //   swr    a transmission into a bad antenna must stop by itself
 //   rx     a weak station the simulated radio hears must be decoded (2 to 4 minutes)
 //   wspr   a whole transmission in a real 2-minute slot, then decoded with wsprd
+//   slowstart  a radio that does not start streaming at first must be asked again
+//              until it does, and one that never starts must be reported once
 //
-// Usage: wspr-hl2-selftest <wsprd.exe> <workdir> tune|swr|rx|wspr
+// Usage: wspr-hl2-selftest <wsprd.exe> <workdir> tune|swr|rx|wspr|slowstart
 
 #include "WsprBands.h"
 #include "WsprDecodeJob.h"
@@ -40,7 +42,7 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName(QStringLiteral("wspr-hl2-selftest"));
     const QStringList a = app.arguments();
-    if (a.size() < 4) { std::fprintf(stderr, "usage: %s <wsprd> <workdir> tune|swr|rx|wspr\n", argv[0]); return 2; }
+    if (a.size() < 4) { std::fprintf(stderr, "usage: %s <wsprd> <workdir> tune|swr|rx|wspr|slowstart\n", argv[0]); return 2; }
     const QString mode = a.at(3);
 
     QThread radioThread;
@@ -50,6 +52,8 @@ int main(int argc, char** argv)
         if (!WsprEncoder::encode(QStringLiteral("K1ABC FN42 30"), radio.heard)) return 3;
         radio.heardHz = wsprDialForBand(QStringLiteral("40m")) + 1455.0;
     }
+    const bool slow = mode == QLatin1String("slowstart");
+    if (slow) radio.slowStartMs = 2500;                  // the first connect attempt times out
     radio.moveToThread(&radioThread);
     radioThread.start();
     QMetaObject::invokeMethod(&radio, [&] { radio.open(); }, Qt::BlockingQueuedConnection);
@@ -74,8 +78,53 @@ int main(int argc, char** argv)
     });
     QObject::connect(&engine, &WsprRxEngine::txStateChanged, [&](int s, double) { state = s; });
     QObject::connect(&engine, &WsprRxEngine::txPowerWatts, [&](double w, double s) { watts = w; swr = s; });
+    QStringList errors;
+    QObject::connect(&engine, &WsprRxEngine::connectionChanged, [&](bool up, const QString& d) {
+        if (!up && d.startsWith(QLatin1String("error"))) errors << d;
+    });
     engine.start();
-    check(waitFor([&] { return engine.isConnected(); }, 90000), QStringLiteral("connects"));
+    check(waitFor([&] { return engine.isConnected(); }, slow ? 15000 : 90000), QStringLiteral("connects"));
+    if (slow) {
+        check(radio.startsIgnored > 0, QStringLiteral("the first start was ignored (%1 times)").arg(radio.startsIgnored.load()));
+        check(!log.filter(QStringLiteral("Trying again (1 of 2)")).isEmpty(), QStringLiteral("says it is trying again"));
+        check(errors.isEmpty(), QStringLiteral("shows no error"));
+        engine.stop();
+        waitFor([] { return false; }, 2000);
+
+        // A radio that never starts: two more tries, then one error.
+        QThread deafThread;
+        FakeHl2 deaf;
+        deaf.slowStartMs = 600000;
+        deaf.moveToThread(&deafThread);
+        deafThread.start();
+        QMetaObject::invokeMethod(&deaf, [&] { deaf.open(); }, Qt::BlockingQueuedConnection);
+        WsprConfig c2 = cfg;
+        c2.radioPort = deaf.port;
+        WsprRxEngine e2(c2);
+        QStringList log2, errors2;
+        bool stopped = false;
+        QObject::connect(&e2, &WsprRxEngine::logLine, [&](const QString& s) {
+            log2 << s;
+            std::fprintf(stderr, "      | %s\n", qPrintable(s));
+        });
+        QObject::connect(&e2, &WsprRxEngine::connectionChanged, [&](bool up, const QString& d) {
+            if (!up && d.startsWith(QLatin1String("error"))) errors2 << d;
+        });
+        QObject::connect(&e2, &WsprRxEngine::stopped, [&] { stopped = true; });
+        e2.start();
+        check(waitFor([&] { return !errors2.isEmpty(); }, 20000), QStringLiteral("a radio that never starts is reported"));
+        waitFor([] { return false; }, 4000);
+        check(errors2.size() == 1 && stopped && !e2.isConnected(), QStringLiteral("once, and the engine stops"));
+        check(!log2.filter(QStringLiteral("Trying again (2 of 2)")).isEmpty()
+                  && log2.filter(QStringLiteral("Trying again (3")).isEmpty(), QStringLiteral("after two more tries"));
+        e2.stop();
+        deafThread.quit();
+        deafThread.wait();
+        radioThread.quit();
+        radioThread.wait();
+        std::fprintf(stderr, g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
+        return g_failures ? 1 : 0;
+    }
     if (g_failures) return 1;
     waitFor([] { return false; }, 1000);
     check(!radio.keyed && radio.keyUps == 0, QStringLiteral("does not key by itself"));

@@ -12,8 +12,15 @@ cd /d "%~dp0"
 
 call "%~dp0paths.cmd"
 if not exist "%ARTEMIS%\CMakeLists.txt" ( echo ArtemisSDR-NXT not found at %ARTEMIS%: see docs\BUILDING.md & exit /b 1 )
-REM Keep this computer's folder names out of the program
+REM Keep this computer's folder names out of the program. A folder name with a space
+REM has to be quoted, or the compiler reads the part after the space as a file.
+set "TRIMDIR=%ARTEMIS%"
+if "%TRIMDIR: =%"=="%TRIMDIR%" goto :trim_plain
+set CL=/d1trimfile:"%ARTEMIS%\\" %CL%
+goto :trim_done
+:trim_plain
 set CL=/d1trimfile:%ARTEMIS%\ %CL%
+:trim_done
 set ARTEMIS=%ARTEMIS:\=/%
 set HERE=%~dp0
 set BUILD=build-engine
