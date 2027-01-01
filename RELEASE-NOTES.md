@@ -3,7 +3,7 @@
 What changed in each version of ArtemisWSPR, newest first. The version you are running is in the title bar and
 under **About**.
 
-## 0.9 (not released yet)
+## 0.9 (2026-12-31)
 
 **New**
 

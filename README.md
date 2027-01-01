@@ -18,7 +18,7 @@ The ANAN-G2-1K, 7000DLE and 8000DLE use the same link as the G2, but have been t
 
 ## Download
 
-Get `ArtemisWSPR-0.8-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
+Get `ArtemisWSPR-0.9-win-x64.zip` from the [Releases](https://github.com/Bubba-Zanetti/ArtemisWSPR/releases) page.
 It is for 64-bit Windows 10 or 11, and has been used on both. Unzip the whole folder and run
 `artemis-wspr-gui.exe`; there is nothing to install.
 
