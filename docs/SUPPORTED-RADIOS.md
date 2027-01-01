@@ -18,23 +18,24 @@ The work column is a rough guide to how much has to be written:
 |---|---|---|---|
 | SunSDR2 DX | Expert Electronics network protocol | Works on the air | Works on the air |
 | Hermes-Lite 2 | openHPSDR Protocol 1 | Works on the air, limited testing | Works on the air, limited testing |
+| ANAN-G2 (Saturn) | openHPSDR Protocol 2 | Working well in early testing | Working well in early testing. Drive is limited to 35 %. |
 
 ## Supported, not yet tried on a real radio
 
-These use ArtemisSDR-NXT's ANAN link, which was ported from NereusSDR. They have been tested only against a simulated
-radio on the same computer, never a real one.
+These use the same ArtemisSDR-NXT ANAN link as the G2, which was ported from NereusSDR. They have been tested only
+against a simulated radio on the same computer, never a real one.
 
 | Radio | How it connects | Notes |
 |---|---|---|
-| ANAN-G2 (Saturn) | openHPSDR Protocol 2 | Drive is limited to 35 %. |
 | ANAN-G2-1K | openHPSDR Protocol 2 | Drive is limited to 12 %, so it can't reach full power. Thetis notes that this radio's power reading may need a different scale; if so, the reading and the calibration will be off, and the drive limit is what keeps the power down. |
 | ANAN-7000DLE (Orion MkII) | openHPSDR Protocol 2 | Drive is limited to 35 %. |
 | ANAN-8000DLE (Orion MkII) | openHPSDR Protocol 2 | Drive is limited to 30 %. Its power reading is corrected for the 8000DLE's own scale. |
 
-For all four, transmit uses the ANT1 socket, and the first power setting on each band is a cautious guess that the
-calibration then corrects. In the simulated tests, the radio link's own transmit processing put about 30 very short
-dips (a quarter of a millisecond each) into a two-minute transmission, and many more when the computer was busy.
-wsprd still decoded it well, but check the signal on a second receiver the first time.
+For all four ANAN radios, the G2 included, transmit uses the ANT1 socket, and the first power setting on each band is a cautious guess that the
+calibration then corrects. In the simulated tests on Linux, the radio link's own transmit processing put about 30 very
+short dips (a quarter of a millisecond each) into a two-minute transmission, and many more when the computer was busy.
+They come from the older WDSP copy in ArtemisSDR-NXT, not from NereusSDR. wsprd still decoded it well. It isn't known
+whether the same happens on Windows; `tests\anan-selftest.cmd wspr` counts them.
 
 ## Could be added
 

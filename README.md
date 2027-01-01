@@ -1,20 +1,20 @@
 # ArtemisWSPR
 
-A WSPR transceiver for Windows by K6XOZ, for the SunSDR2 DX and Hermes-Lite 2. It talks to the radio directly over the
+A WSPR transceiver for Windows by K6XOZ, for the SunSDR2 DX, Hermes-Lite 2 and ANAN-G2. It talks to the radio directly over the
 network, so there is no sound cable, virtual audio device or other radio program to set up.
 
 It is an independent program, not an official WSJT-X, WSPRnet or ArtemisSDR-NXT one.
 
-**This is an early test version.** Where it stands at version 0.8:
+**This is an early test version.** Where it stands at version 0.9:
 
-| | SunSDR2 DX | Hermes-Lite 2 |
-|---|---|---|
-| Receive | Works on the air | Works on the air, in limited testing |
-| Transmit | Works on the air, heard over 14,000 km away at about 1 W | Works on the air, in limited testing |
-| Power calibration | Tested only with simulated readings | Tested only with a simulated radio |
+| | SunSDR2 DX | Hermes-Lite 2 | ANAN-G2 |
+|---|---|---|---|
+| Receive | Works on the air | Works on the air, in limited testing | Working well in early testing on a real radio |
+| Transmit | Works on the air, heard over 14,000 km away at about 1 W | Works on the air, in limited testing | Working well in early testing on a real radio |
+| Power calibration | Tested only with simulated readings | Tested only with a simulated radio | Tested only with a simulated radio |
 
-Support for the ANAN-G2, G2-1K, 7000DLE and 8000DLE is being added. It has been tested only against a simulated radio,
-never a real one. [Supported radios](docs/SUPPORTED-RADIOS.md) lists them, and the radios that could be added.
+The ANAN-G2-1K, 7000DLE and 8000DLE use the same link as the G2, but have been tested only against a simulated radio.
+[Supported radios](docs/SUPPORTED-RADIOS.md) lists them, and the radios that could be added.
 
 ## Download
 

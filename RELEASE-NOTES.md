@@ -3,6 +3,36 @@
 What changed in each version of ArtemisWSPR, newest first. The version you are running is in the title bar and
 under **About**.
 
+## 0.9 (not released yet)
+
+**New**
+
+- ANAN radios, through ArtemisSDR-NXT's ANAN link, which was ported from NereusSDR and Thetis. Choose the model in
+  Settings and type its IP address.
+  - **ANAN-G2:** working well in early testing on a real radio.
+  - **ANAN-G2-1K, 7000DLE and 8000DLE:** tested only against a simulated radio.
+  - Transmit uses the ANT1 socket. Drive is limited to 35 % on the G2 and 7000DLE, 30 % on the 8000DLE and 12 % on the
+    G2-1K, and the power calibration corrects the first setting on each band.
+- A [list of supported radios](docs/SUPPORTED-RADIOS.md), and of the radios that could be added.
+
+**Fixed**
+
+- **Hermes-Lite 2:** "no IQ stream from the radio within 2000 ms of start" no longer stops the program straight away.
+  When the radio is slow to start sending, ArtemisWSPR asks it again, up to two more times, and says so in the log. The
+  error is shown only if all three tries fail. Before, you had to disconnect and connect again by hand.
+- Building from source works when a folder name has a space in it.
+
+**Known limits**
+
+- The ANAN-G2 has had only early testing on a real radio. Its power calibration has been tested only with a simulated
+  radio.
+- The G2-1K's power reading may need a different scale, as Thetis notes. If so, its reading and calibration will be off;
+  the 12 % drive limit keeps its power low.
+- In the simulated tests on Linux, the ANAN transmit processing put very short dips into the signal, many more when the
+  computer was busy. wsprd still decoded it. Whether this happens on Windows isn't known.
+- The Hermes-Lite 2 retry has been tested only with a simulated radio that is slow to start.
+- Tested mostly on Windows 11, with limited testing on Windows 10.
+
 ## 0.8 (2026-12-31)
 
 **New**

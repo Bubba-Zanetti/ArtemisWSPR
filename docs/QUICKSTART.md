@@ -1,8 +1,8 @@
 # ArtemisWSPR quick start
 
 For a SunSDR2 DX, a Hermes-Lite 2, or an ANAN-G2, G2-1K, 7000DLE or 8000DLE. **Start with receive.** The Hermes-Lite 2
-has had limited testing on a real radio, with good results on receive and transmit. The ANAN radios have been tested
-only against a simulated radio, never a real one.
+has had limited testing on a real radio, with good results on receive and transmit. The ANAN-G2 is working well in
+early testing on a real radio. The G2-1K, 7000DLE and 8000DLE have been tested only against a simulated radio.
 
 Point the mouse at almost anything in the program to see what it does. Press **F1** to open this guide.
 
